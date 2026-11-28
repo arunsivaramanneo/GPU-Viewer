@@ -446,3 +446,29 @@ viewswitcher {
   border-radius: 12px;
   font-weight: 900;
 }
+
+.gpuz-header-frame {
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 8px;
+  background-image: linear-gradient(
+    to bottom,
+    #1e2430,
+    #161b24
+  );
+  background-color: #1e2430;
+  padding: 8px 12px;
+  margin-bottom: 4px;
+}
+
+.gpuz-header-title {
+  font-size: 13pt;
+  font-weight: 700;
+  color: #f8fafc;
+  letter-spacing: 0.1px;
+}
+
+.gpuz-header-sub {
+  font-size: 8pt;
+  font-weight: 500;
+  color: rgba(248, 250, 252, 0.65);
+}

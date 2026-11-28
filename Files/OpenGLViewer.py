@@ -172,7 +172,11 @@ def get_gpuz_vendor_logo_pixbuf(renderer):
     """Return a 38x38 vendor logo pixbuf matching GpuZViewer's header style."""
     text = (renderer or "").lower()
     if any(tok in text for tok in ("amd", "radeon", "ryzen", "ati")):
-        filename = "AMD_D.png"
+        filename = (
+            os.path.basename(const.AMD_LOGO_PNG)
+            if getattr(const, "AMD_LOGO_PNG", "")
+            else "AMD_D.png"
+        )
     elif any(tok in text for tok in ("nvidia", "geforce")):
         filename = "nvidia_logo.png"
     elif "intel" in text:
@@ -2033,7 +2037,7 @@ def OpenGL(self, tab):
     opengl_info_scrollbar.set_valign(Gtk.Align.FILL)
     opengl_info_scrollbar.set_min_content_height(440)
 
-    # --- Compact Libadwaita Card Banner for Active EGL Device ---
+    # --- GPU-Z Aligned Header Banner for Active EGL Device ---
     gpu_logo_pixbuf = (
         get_gpuz_vendor_logo_pixbuf("")
         or GdkPixbuf.Pixbuf.new_from_file_at_size(const.APP_LOGO_PNG, 38, 38)
@@ -2046,41 +2050,32 @@ def OpenGL(self, tab):
     gpu_name_label = Gtk.Label.new("Detecting EGL device...")
     gpu_name_label.add_css_class("title-4")
     gpu_name_label.set_xalign(0.0)
+    gpu_name_label.set_halign(Gtk.Align.START)
     gpu_name_label.set_ellipsize(Pango.EllipsizeMode.END)
 
     gpu_subtitle_label = Gtk.Label.new("")
-    gpu_subtitle_label.add_css_class("dim-label")
     gpu_subtitle_label.add_css_class("caption")
+    gpu_subtitle_label.add_css_class("dim-label")
     gpu_subtitle_label.set_xalign(0.0)
+    gpu_subtitle_label.set_halign(Gtk.Align.START)
     gpu_subtitle_label.set_ellipsize(Pango.EllipsizeMode.END)
     gpu_subtitle_label.set_visible(False)
 
-    banner_text_box = Gtk.Box.new(Gtk.Orientation.VERTICAL, 2)
+    banner_text_box = Gtk.Box.new(Gtk.Orientation.VERTICAL, 1)
     banner_text_box.set_valign(Gtk.Align.CENTER)
-    banner_text_box.set_hexpand(True)
+    banner_text_box.set_hexpand(False)
     banner_text_box.append(gpu_name_label)
     banner_text_box.append(gpu_subtitle_label)
 
-    banner_row = Gtk.Box.new(Gtk.Orientation.HORIZONTAL, 14)
-    banner_row.set_margin_top(10)
+    banner_row = Gtk.Box.new(Gtk.Orientation.HORIZONTAL, 10)
+    banner_row.set_hexpand(False)
+    banner_row.set_halign(Gtk.Align.CENTER)
+    banner_row.set_margin_top(20)
     banner_row.set_margin_bottom(10)
-    banner_row.set_margin_start(14)
-    banner_row.set_margin_end(14)
+    banner_row.set_margin_start(12)
+    banner_row.set_margin_end(12)
     banner_row.append(gpu_logo)
     banner_row.append(banner_text_box)
-
-    banner_card = Adw.Bin.new()
-    banner_card.add_css_class("card")
-    banner_card.set_child(banner_row)
-
-    banner_clamp = Adw.Clamp.new()
-    banner_clamp.set_maximum_size(720)
-    banner_clamp.set_margin_top(8)
-    banner_clamp.set_margin_bottom(4)
-    banner_clamp.set_margin_start(12)
-    banner_clamp.set_margin_end(12)
-    banner_clamp.set_child(banner_card)
-    opengl_box.append(banner_clamp)
 
     info_box = Gtk.Box.new(Gtk.Orientation.HORIZONTAL, 10)
     info_box.set_hexpand(True)
@@ -2122,6 +2117,7 @@ def OpenGL(self, tab):
     split_view.set_sidebar(sidebar_page)
     split_view.set_content(content_page)
 
+    opengl_box.append(banner_row)
     create_sidebar_toggle(opengl_box, split_view)
     opengl_box.append(split_view)
 

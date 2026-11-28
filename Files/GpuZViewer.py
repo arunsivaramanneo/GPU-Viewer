@@ -87,10 +87,11 @@ def get_gpuz_css(is_dark: bool = True) -> str:
     border-radius: 8px;
     background-image: linear-gradient(
         to bottom,
-        #181818,
-        #111111
+        #282828,
+        #1c1c1c
     );
-    background-color: #181818;
+    background-color: #222222;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
     padding: 6px 10px;
     margin-bottom: 4px;
 }
@@ -1189,7 +1190,7 @@ class GpuZView(Gtk.Box):
                 pass
 
         has_vulkan       = bool(vk_dev) or vk_data.get("supported", False)
-        has_opengl       = bool(gl_data.get("version"))
+        has_opengl       = bool(gl_data.get("version")) or gl_data.get("supported", False)
         has_egl          = bool(gl_data.get("egl_version")) or gl_data.get("egl_count", 0) > 0
         has_opencl       = has_gpu_opencl
         has_vdpau        = vdpau_data.get("supported", False)
@@ -1533,7 +1534,7 @@ class GpuZView(Gtk.Box):
 
         # ── OpenGL & EGL ─────────────────────────────────────────────
         gl_frame = _make_section(
-            "OpenGL / EGL", const.OPEN_GL_PNG,
+            "OpenGL / EGL", self._resolve_image_path("Egl_logo.png") or const.EGL_PNG,
             fallback_icon_name="applications-engineering-symbolic",
             nav_actions=[("Open EGL →", "page2")]
             if has_opengl or has_egl else [],
@@ -1543,16 +1544,13 @@ class GpuZView(Gtk.Box):
         gl_version  = gl_data.get("version", "—")
         gl_glsl     = gl_data.get("shading_language_version", "—")
         gl_es_ver   = gl_data.get("es_version", "—")
-        gl_glx_ver  = gl_data.get("glx_version", "—")
         egl_version = gl_data.get("egl_version", "—")
         gl_ext_cnt  = str(gl_data.get("extensions_count", 0)) if gl_data.get("extensions_count") else "—"
         egl_ext_cnt = str(gl_data.get("egl_count", 0)) if gl_data.get("egl_count") else "—"
-        glx_ext_cnt = str(gl_data.get("glx_extension_count", 0)) if gl_data.get("glx_extension_count") else "—"
-        glx_vis_cnt = str(gl_data.get("glx_visual_count", 0)) if gl_data.get("glx_visual_count") else "—"
         fbcfg_cnt   = str(gl_data.get("fbconfig_count", 0)) if gl_data.get("fbconfig_count") else "—"
         es_ext_cnt  = str(gl_data.get("es_extensions_count", 0)) if gl_data.get("es_extensions_count") else "—"
 
-        # OpenGL – related versions and extension counts share rows
+        # OpenGL & EGL – related versions and extension counts share rows
         if has_opengl or has_egl:
             _add_row(gl_frame,
                      ("Vendor", gl_vendor), ("Renderer", gl_renderer),
@@ -1560,10 +1558,8 @@ class GpuZView(Gtk.Box):
                      ("GL Extensions", gl_ext_cnt))
             _add_row(gl_frame,
                      ("OpenGL ES", gl_es_ver), ("ES Extensions", es_ext_cnt),
-                     ("EGL Version", egl_version), ("EGL Ext.", egl_ext_cnt))
-            _add_row(gl_frame,
-                     ("GLX Version", gl_glx_ver), ("GLX Extensions", glx_ext_cnt),
-                     ("GLX Visuals", glx_vis_cnt), ("FB Configs", fbcfg_cnt))
+                     ("EGL Version", egl_version), ("EGL Ext.", egl_ext_cnt),
+                     ("EGL Configs", fbcfg_cnt))
         _apply_unsupported_state(gl_frame, has_opengl or has_egl, "OpenGL / EGL")
         self.card_content_box.append(gl_frame)
 

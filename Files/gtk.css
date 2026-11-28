@@ -9438,3 +9438,30 @@ selection {
   background-color: rgba(136, 170, 255, 0.28);
   color: #e8edf8;
 }
+
+.gpuz-header-frame {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  background-image: linear-gradient(
+    to bottom,
+    #282828,
+    #1c1c1c
+  );
+  background-color: #222222;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  padding: 6px 10px;
+  margin-bottom: 4px;
+}
+
+.gpuz-header-title {
+  font-size: 13pt;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: 0.1px;
+}
+
+.gpuz-header-sub {
+  font-size: 8pt;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.55);
+}

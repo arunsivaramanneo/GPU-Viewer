@@ -400,6 +400,82 @@ def _parse_vulkan(results: dict) -> dict:
     else:
         data["instance_layers_count"] = len(re.findall(r'VK_LAYER_[A-Za-z0-9_]+', content))
 
+    return data
+
+
+def _count_vulkan_formats(content: str) -> int:
+    total = 0
+    for match in re.findall(r'Formats:\s*count\s*=\s*(\d+)', content):
+        total += int(match)
+    return total
+
+
+def _parse_opengl(results: dict) -> dict:
+    """Return key OpenGL / EGL fields via eglinfo / glxinfo."""
+    data = {
+        "supported": results.get("opengl") or results.get("egl", False),
+        "renderer": "",
+        "vendor": "",
+        "version": "",
+        "shading_language_version": "",
+        "es_version": "",
+        "es_shading_language_version": "",
+        "egl_version": "",
+        "glx_version": "",
+        "extensions_count": 0,
+        "es_extensions_count": 0,
+        "glx_extension_count": 0,
+        "egl_count": 0,
+        "glx_visual_count": 0,
+        "fbconfig_count": 0,
+    }
+    if not data["supported"]:
+        return data
+
+    try:
+        # Try to use the already-written glxinfo/eglinfo file first
+        lines = []
+        if os.path.exists(Filenames.opengl_outpuf_file):
+            with open(Filenames.opengl_outpuf_file, "r") as f:
+                lines = f.readlines()
+        # If the file is empty / too small, fall back to glxinfo -B or eglinfo -B
+        if len(lines) < 5:
+            lines = fetchContentsFromCommand("glxinfo -B 2>/dev/null")
+        if len(lines) < 5:
+            lines = fetchContentsFromCommand("EGL_PLATFORM=surfaceless eglinfo -B 2>/dev/null")
+    except Exception:
+        lines = []
+
+    if lines:
+        extensions, fbconfig_count = _count_opengl_extensions_and_fbconfig(lines)
+        data["extensions_count"] = len(extensions)
+        data["fbconfig_count"] = fbconfig_count
+
+        count_data = _parse_glx_es_egl_counts(lines)
+        data.update(count_data)
+
+        for line in lines:
+            line = line.strip()
+            if line.startswith("OpenGL renderer string:"):
+                data["renderer"] = line.split(":", 1)[1].strip()
+            elif line.startswith("OpenGL vendor string:"):
+                data["vendor"] = line.split(":", 1)[1].strip()
+            elif line.startswith("OpenGL version string:"):
+                data["version"] = line.split(":", 1)[1].strip()
+            elif line.startswith("OpenGL shading language version string:"):
+                data["shading_language_version"] = line.split(":", 1)[1].strip()
+            elif line.startswith("OpenGL ES profile version string:"):
+                data["es_version"] = line.split(":", 1)[1].strip()
+            elif line.startswith("OpenGL ES profile shading language version string:"):
+                data["es_shading_language_version"] = line.split(":", 1)[1].strip()
+            elif line.startswith("GLX version:"):
+                data["glx_version"] = line.split(":", 1)[1].strip()
+            elif "EGL" in line and "version" in line.lower():
+                if "EGL version:" in line:
+                    data["egl_version"] = line.split(":", 1)[1].strip()
+                elif "EGL version string:" in line:
+                    data["egl_version"] = line.split(":", 1)[1].strip()
+
     # Populate / supplement with eglinfo -p <platform> so OpenGL, ES, EGL, and Config counts are accurate
     try:
         from OpenGLViewer import (
@@ -446,11 +522,13 @@ def _parse_vulkan(results: dict) -> dict:
                 if not data["vendor"] and (
                     s.startswith("OpenGL core profile vendor:")
                     or s.startswith("OpenGL compatibility profile vendor:")
+                    or s.startswith("OpenGL ES profile vendor:")
                 ):
                     data["vendor"] = s.split(":", 1)[1].strip()
                 elif not data["renderer"] and (
                     s.startswith("OpenGL core profile renderer:")
                     or s.startswith("OpenGL compatibility profile renderer:")
+                    or s.startswith("OpenGL ES profile renderer:")
                 ):
                     data["renderer"] = s.split(":", 1)[1].strip()
                 elif not data["version"] and (
@@ -471,111 +549,44 @@ def _parse_vulkan(results: dict) -> dict:
                     data["es_shading_language_version"] = s.split(":", 1)[1].strip()
                 elif not data["egl_version"] and s.startswith("EGL version string:"):
                     data["egl_version"] = s.split(":", 1)[1].strip()
+
+            if (data.get("renderer") or data.get("version") or data.get("egl_version")):
+                data["supported"] = True
     except Exception:
         pass
 
-    return data
+    # Fall back to es2_info for EGL version / extension count if eglinfo did not provide them.
+    if not data["egl_version"] or not data.get("egl_count"):
+        try:
+            es2_lines = fetchContentsFromCommand("es2_info 2>/dev/null")
+            egl_entries = []
+            in_extensions_section = False
+            for line in es2_lines:
+                if line.startswith("EGL_VERSION") and not data["egl_version"]:
+                    parts = line.split(":", 1)
+                    if len(parts) > 1:
+                        data["egl_version"] = parts[1].strip()
+                    continue
 
+                if line.startswith("EGL_EXTENSIONS"):
+                    in_extensions_section = True
+                    parts = line.split(":", 1)
+                    if len(parts) > 1:
+                        egl_entries.append(parts[1])
+                    continue
 
-def _count_vulkan_formats(content: str) -> int:
-    total = 0
-    for match in re.findall(r'Formats:\s*count\s*=\s*(\d+)', content):
-        total += int(match)
-    return total
+                if in_extensions_section:
+                    if line.startswith("EGL_CLIENT"):
+                        break
+                    egl_entries.append(line)
 
-
-def _parse_opengl(results: dict) -> dict:
-    """Return key OpenGL fields via glxinfo -B (re-using glxinfo.txt if possible)."""
-    data = {
-        "supported": results.get("opengl") or results.get("egl", False),
-        "renderer": "",
-        "vendor": "",
-        "version": "",
-        "shading_language_version": "",
-        "es_version": "",
-        "es_shading_language_version": "",
-        "egl_version": "",
-        "glx_version": "",
-        "extensions_count": 0,
-        "es_extensions_count": 0,
-        "glx_extension_count": 0,
-        "egl_count": 0,
-        "glx_visual_count": 0,
-        "fbconfig_count": 0,
-    }
-    if not data["supported"]:
-        return data
-
-    try:
-        # Try to use the already-written glxinfo file first
-        lines = []
-        if os.path.exists(Filenames.opengl_outpuf_file):
-            with open(Filenames.opengl_outpuf_file, "r") as f:
-                lines = f.readlines()
-        # If the file is empty / too small, fall back to glxinfo -B
-        if len(lines) < 5:
-            lines = fetchContentsFromCommand("glxinfo -B 2>/dev/null")
-        if len(lines) < 5:
-            lines = fetchContentsFromCommand("EGL_PLATFORM=surfaceless eglinfo -B 2>/dev/null")
-    except Exception:
-        return data
-
-    extensions, fbconfig_count = _count_opengl_extensions_and_fbconfig(lines)
-    data["extensions_count"] = len(extensions)
-    data["fbconfig_count"] = fbconfig_count
-
-    count_data = _parse_glx_es_egl_counts(lines)
-    data.update(count_data)
-
-    for line in lines:
-        line = line.strip()
-        if line.startswith("OpenGL renderer string:"):
-            data["renderer"] = line.split(":", 1)[1].strip()
-        elif line.startswith("OpenGL vendor string:"):
-            data["vendor"] = line.split(":", 1)[1].strip()
-        elif line.startswith("OpenGL version string:"):
-            data["version"] = line.split(":", 1)[1].strip()
-        elif line.startswith("OpenGL shading language version string:"):
-            data["shading_language_version"] = line.split(":", 1)[1].strip()
-        elif line.startswith("OpenGL ES profile version string:"):
-            data["es_version"] = line.split(":", 1)[1].strip()
-        elif line.startswith("OpenGL ES profile shading language version string:"):
-            data["es_shading_language_version"] = line.split(":", 1)[1].strip()
-        elif line.startswith("GLX version:"):
-            data["glx_version"] = line.split(":", 1)[1].strip()
-        elif "EGL" in line and "version" in line.lower():
-            # Try to extract EGL version
-            if "EGL version:" in line:
-                data["egl_version"] = line.split(":", 1)[1].strip()
-
-    # Try to gather EGL extension count from es2_info when available.
-    try:
-        es2_lines = fetchContentsFromCommand("es2_info 2>/dev/null")
-        egl_entries = []
-        in_extensions_section = False
-        for line in es2_lines:
-            if line.startswith("EGL_VERSION") and not data["egl_version"]:
-                parts = line.split(":", 1)
-                if len(parts) > 1:
-                    data["egl_version"] = parts[1].strip()
-                continue
-
-            if line.startswith("EGL_EXTENSIONS"):
-                in_extensions_section = True
-                parts = line.split(":", 1)
-                if len(parts) > 1:
-                    egl_entries.append(parts[1])
-                continue
-
-            if in_extensions_section:
-                if line.startswith("EGL_CLIENT"):
-                    break
-                egl_entries.append(line)
-
-        extensions_text = ",".join(egl_entries)
-        data["egl_count"] = len(re.findall(r'\bEGL_[A-Za-z0-9_]+\b', extensions_text))
-    except Exception:
-        pass
+            if not data.get("egl_count"):
+                extensions_text = ",".join(egl_entries)
+                parsed_egl_count = len(set(re.findall(r'\bEGL_[A-Za-z0-9_]+\b', extensions_text)))
+                if parsed_egl_count:
+                    data["egl_count"] = parsed_egl_count
+        except Exception:
+            pass
 
     return data
 
@@ -2932,18 +2943,22 @@ def _make_card(title: str, icon_name: str, rows: list,
     header.set_margin_top(0)
     header.set_margin_bottom(0)
 
-    # Try to load the subsystem logo icon
+    # Try to load the subsystem logo icon (38x38 for GPU hero cards, 20x20 for others)
+    is_hero_card = bool(card_id and card_id.startswith("gpu-hw-"))
+    icon_size = 38 if is_hero_card else 20
     try:
         icon_pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(
-            icon_name, 20, 20, True
+            icon_name, icon_size, icon_size, True
         )
         icon_img = Gtk.Picture.new_for_pixbuf(icon_pixbuf)
-        icon_img.set_size_request(20, 20)
+        icon_img.set_size_request(icon_size, icon_size)
+        icon_img.set_valign(Gtk.Align.CENTER)
         header.append(icon_img)
     except Exception:
         # Fallback: named icon
         icon_img = Gtk.Image.new_from_icon_name("application-x-executable-symbolic")
-        icon_img.set_pixel_size(20)
+        icon_img.set_pixel_size(icon_size)
+        icon_img.set_valign(Gtk.Align.CENTER)
         header.append(icon_img)
 
     title_lbl = Gtk.Label(label=title)
@@ -3101,19 +3116,32 @@ def _get_gpu_fallback_name(vendor_id_str, device_id_str):
         return "Unknown GPU"
 
 
+def _resolve_image_path(filename: str) -> str:
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    candidates = [
+        os.path.join(base_dir, "..", "Images", filename),
+        os.path.join(base_dir, "Images", filename),
+        os.path.join(os.getcwd(), "Images", filename),
+    ]
+    for candidate in candidates:
+        if os.path.exists(candidate):
+            return candidate
+    return os.path.join(base_dir, "..", "Images", filename)
+
+
 def _get_gpu_logo(vendor_id_str: str) -> str:
     """Return the best logo image path for a GPU based on its vendor ID."""
     try:
         v = int(vendor_id_str, 16)
         if v == 0x1002:   # AMD
-            return "../Images/AMD_logo.png"
+            return _resolve_image_path("AMD_D.png")
         elif v == 0x10de: # NVIDIA
-            return "../Images/nvidia_logo.png"
+            return _resolve_image_path("nvidia_logo.png")
         elif v == 0x8086: # Intel
-            return "../Images/intel-logo.png"
+            return _resolve_image_path("intel-logo.png")
     except Exception:
         pass
-    return "../Images/about-us.png"
+    return _resolve_image_path("about-us.png")
 
 
 def create_summary_page(app, results: dict) -> Gtk.Widget:
@@ -3870,10 +3898,10 @@ def create_summary_page(app, results: dict) -> Gtk.Widget:
             card.set_size_request(280, -1)
             dashboard.add_card(3, "vulkan-missing", card)
 
-        # ── OpenGL (Unified Core, ES, EGL, GLX)
+        # ── OpenGL / EGL (Unified Core, ES, EGL, GLX)
         gl_data = data["opengl"]
-        if gl_data["supported"] and gl_data.get("renderer"):
-            renderer_label = gl_data["renderer"]
+        if gl_data["supported"] and (gl_data.get("renderer") or gl_data.get("version") or gl_data.get("egl_version")):
+            renderer_label = gl_data.get("renderer") or "EGL Device"
 
             # Column 1: Core OpenGL
             col_core = [
@@ -3900,6 +3928,8 @@ def create_summary_page(app, results: dict) -> Gtk.Widget:
                 col_es_egl.append(("EGL Version", egl_version))
             if egl_count:
                 col_es_egl.append(("EGL Extension Count", str(egl_count)))
+            if gl_data.get("fbconfig_count") and not gl_data.get("glx_visual_count"):
+                col_es_egl.append(("EGL Configurations", str(gl_data.get("fbconfig_count"))))
 
             # Column 3: GLX
             col_glx = []
@@ -3913,14 +3943,14 @@ def create_summary_page(app, results: dict) -> Gtk.Widget:
                 col_glx.append(("GLX Extension Count", str(glx_ext)))
             if glx_vis:
                 col_glx.append(("GLX Visual Count", str(glx_vis)))
-            if glx_fb:
+            if glx_fb and glx_version:
                 col_glx.append(("GLX FBConfig Count", str(glx_fb)))
 
             gl_columns = [c for c in [col_core, col_es_egl, col_glx] if c]
 
             card = _make_card(
-                "OpenGL",
-                "../Images/OpenGL.png",
+                "OpenGL / EGL",
+                _resolve_image_path("Egl_logo.png"),
                 [],
                 nav_page="page2",
                 app=app,
@@ -3935,7 +3965,8 @@ def create_summary_page(app, results: dict) -> Gtk.Widget:
             dashboard.add_card(3, "opengl", card)
         else:
             card = _make_card(
-                "OpenGL", "../Images/OpenGL.png",
+                "OpenGL / EGL",
+                _resolve_image_path("Egl_logo.png"),
                 [], nav_page=None, app=app, supported=False,
                 card_id="opengl-missing",
                 allow_reorder=True,
