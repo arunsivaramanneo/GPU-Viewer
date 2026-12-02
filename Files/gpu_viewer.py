@@ -43,7 +43,7 @@ from aboutPage import about_page
 from OpenGLViewer import OpenGL
 from OpenCL import openCL, ClinfoParser
 from VdpauViewer import vdpauinfo
-from SummaryViewer import create_summary_page
+from SummaryViewer import _gather_all, create_summary_page
 from GpuZViewer import GpuZView
 from pathlib import Path
 
@@ -373,12 +373,14 @@ else:
             Gtk.StyleContext.add_provider_for_display(display, self._css_provider,
                 Gtk.STYLE_PROVIDER_PRIORITY_USER)
 
+            # Update themed assets before refreshing views that consume them.
+            const.update_theme_constants(state)
+
             # Synchronize GPU-Z view theme if active
             if getattr(self, "gpuz_view", None) is not None and hasattr(self.gpuz_view, "apply_theme"):
                 self.gpuz_view.apply_theme(state)
-
-            # Update constants
-            const.update_theme_constants(state)
+            if getattr(self, "summary_gpuz_view", None) is not None and hasattr(self.summary_gpuz_view, "apply_theme"):
+                self.summary_gpuz_view.apply_theme(state)
 
             # Update button icon
             if hasattr(self, 'theme_icon'):
@@ -560,6 +562,8 @@ else:
                     self._current_refresh_interval_ms = ms
                     if getattr(self, "gpuz_view", None) is not None:
                         self.gpuz_view.set_refresh_interval(ms)
+                    if getattr(self, "summary_gpuz_view", None) is not None:
+                        self.summary_gpuz_view.set_refresh_interval(ms)
             self._interval_dropdown.connect("notify::selected", _on_interval_selected)
 
             # Search toggle button
@@ -570,20 +574,8 @@ else:
             self.search_toggle.set_tooltip_text("Search summary properties (Ctrl+F)")
             self.search_toggle.set_sensitive(False)
 
-            # GPU-Z Mode Toggle Button
-            self.gpuz_toggle_btn = Gtk.Button()
-            gpuz_icon = Gtk.Label(label="Z")
-            gpuz_icon.add_css_class("title-3")
-            self.gpuz_toggle_btn.set_child(gpuz_icon)
-            self.gpuz_toggle_btn.add_css_class("flat")
-            self.gpuz_toggle_btn.set_size_request(32, 32)
-            self.gpuz_toggle_btn.set_valign(Gtk.Align.CENTER)
-            self.gpuz_toggle_btn.set_tooltip_text("Switch to Compact GPU Viewer (Ctrl+Z)")
-            self.gpuz_toggle_btn.connect("clicked", lambda _: self.toggle_view_mode())
-
             header_buttons_box.append(self.refresh_menu_button)
             header_buttons_box.append(self.search_toggle)
-            header_buttons_box.append(self.gpuz_toggle_btn)
             header_buttons_box.append(self.theme_button)
             self.header_bar.pack_end(header_buttons_box)
             self.header_bar.set_title_widget(title_widget=self.switcher)
@@ -615,7 +607,7 @@ else:
                     self._apply_summary_search(entry.get_text())
             self.search_entry.connect("search-changed", _on_search_changed)
 
-            # Keyboard shortcuts: Ctrl+F (Search) and Ctrl+Z (Toggle GPU-Z Mode)
+            # Keyboard shortcuts: Ctrl+F (Search)
             key_ctrl = Gtk.EventControllerKey.new()
             def _on_key_pressed(controller, keyval, keycode, state):
                 if keyval == Gdk.KEY_f and (state & Gdk.ModifierType.CONTROL_MASK):
@@ -624,9 +616,6 @@ else:
                         self.search_bar.set_search_mode(True)
                         self.search_entry.grab_focus()
                         return True
-                if keyval == Gdk.KEY_z and (state & Gdk.ModifierType.CONTROL_MASK):
-                    self.toggle_view_mode()
-                    return True
                 if keyval == Gdk.KEY_Escape and self.search_bar.get_search_mode():
                     self.search_bar.set_search_mode(False)
                     return True
@@ -658,8 +647,12 @@ else:
         def _on_summary_data_ready(self, data):
             """Called when Summary tab background worker finishes gathering stats."""
             self.summary_data = data
+            if getattr(self, "summary_gpuz_view", None) is not None:
+                self.summary_gpuz_view.update_summary_data(data)
             if getattr(self, "gpuz_view", None) is not None:
                 self.gpuz_view.update_summary_data(data)
+            if getattr(self, "system_info_view", None) is not None:
+                self.system_info_view.update_summary_data(data)
 
         def set_view_mode(self, mode: str):
             """Switch between 'dashboard' and 'gpuz' view modes."""
@@ -709,11 +702,6 @@ else:
                 self.current_view_mode = "dashboard"
                 if hasattr(self, "config"):
                     self.config.set_view_mode("dashboard")
-
-        def toggle_view_mode(self):
-            """Toggle between standard Dashboard mode and GPU-Z mode."""
-            target = "gpuz" if getattr(self, "current_view_mode", "dashboard") == "dashboard" else "dashboard"
-            self.set_view_mode(target)
 
         def refresh_tabs(self):
             """Clears and re-creates all tabs in the view stack."""
@@ -935,7 +923,26 @@ else:
 
             def _register_summary():
                 def _build_summary():
-                    return create_summary_page(self, results)
+                    self.summary_gpuz_view = GpuZView(
+                        self, results, getattr(self, "summary_data", {}), embedded=True
+                    )
+                    if not getattr(self, "summary_data", None):
+                        def _load_summary_data():
+                            try:
+                                data = _gather_all(results)
+                            except Exception:
+                                data = {
+                                    "vulkan": {"supported": False, "devices": [], "instance_extensions_count": 0},
+                                    "opengl": {"supported": False, "renderer": "", "vendor": "", "version": ""},
+                                    "opencl": {"supported": False, "platforms": []},
+                                    "vdpau": {"supported": False},
+                                    "vulkan_video": {"supported": False, "profiles": []},
+                                    "gpui_stats": [],
+                                    "system": {},
+                                }
+                            GLib.idle_add(self._on_summary_data_ready, data)
+                        threading.Thread(target=_load_summary_data, daemon=True).start()
+                    return self.summary_gpuz_view
                 _register("summary", "Summary", "view-list-symbolic", _build_summary)
 
             _register_summary()
@@ -973,6 +980,18 @@ else:
 
                 _register("opencl_page", "OpenCL", "OpenCL", _build_opencl)
                 self._tab_preparers["opencl_page"] = _prepare_opencl
+
+            def _build_system_info():
+                self.system_info_view = GpuZView(
+                    self,
+                    results,
+                    getattr(self, "summary_data", {}),
+                    embedded=True,
+                    system_only=True,
+                )
+                return self.system_info_view
+
+            _register("system_page", "System", "computer-symbolic", _build_system_info)
 
             if results.get("vdpau"):
                 def _build_vdpau():
@@ -1039,10 +1058,6 @@ else:
                 self.search_toggle.set_sensitive(True)
             if hasattr(self, 'refresh_menu_button') and self.refresh_menu_button:
                 self.refresh_menu_button.set_sensitive(True)
-
-            # Check if launched with --gpuz / -z flag or saved view_mode preference
-            if "--gpuz" in sys.argv or "-z" in sys.argv or (hasattr(self, "config") and self.config.get_view_mode() == "gpuz"):
-                GLib.idle_add(lambda: self.set_view_mode("gpuz"))
 
             return False  # Do not repeat GLib.idle_add
 

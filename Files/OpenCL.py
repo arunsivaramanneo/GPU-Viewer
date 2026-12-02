@@ -24,6 +24,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Gtk,Gio,Adw,GdkPixbuf
 
 from Common import setup_expander, create_scrollbar, bind_expander,setMargin, setup,bind1, ExpandDataObject,add_tree_node,getGpuImage, create_sidebar_toggle
+from OpenGLViewer import get_gpuz_vendor_logo_pixbuf
 
 platformDetailsHeader = ["Platform Information ", "Details "]
 deviceDetailsHeader = ["Device Information ", "Details "]
@@ -167,7 +168,7 @@ def openCL(self, tab, preloaded_platforms=None):
             getDeviceVectorDetails(real_idx)
             getDeviceQueueExecutionCapabilities(real_idx)
         
-            gpu_image = getGpuImage(selected.get_string())
+            gpu_image = get_gpuz_vendor_logo_pixbuf(selected.get_string()) or getGpuImage(selected.get_string())
             if gpu_image is not None and image_renderer is not None:
                 image_renderer.set_pixbuf(gpu_image)
 
@@ -179,9 +180,6 @@ def openCL(self, tab, preloaded_platforms=None):
         Devices_list = Gtk.StringList()
         
         oclDeviceNames = [d["name"] for d in platform["devices"]]
-
-        numberOfDevicesEntry.set_text(str(len(oclDeviceNames)))
-        numberOfDevicesEntry.set_editable(False)
 
         gpu_index_map.clear()
         unique_names = []
@@ -749,76 +747,62 @@ def openCL(self, tab, preloaded_platforms=None):
     create_sidebar_toggle(split_view_container, split_view)
     split_view_container.append(split_view)
     
-    # The Platform Drop Down
-
-    h_box = Gtk.Box.new(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+    # The Platform & Device Header Bar (Option A: compact logo-left + labeled dropdowns)
+    h_box = Gtk.Box.new(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
     h_box.set_halign(Gtk.Align.CENTER)
-    setMargin(h_box,10,10,10)
+    h_box.set_margin_top(16)
+    h_box.set_margin_bottom(8)
+    h_box.set_margin_start(12)
+    h_box.set_margin_end(12)
 
-#    platformGrid = Gtk.Grid()
- #   platformGrid.set_border_width(20)
-#    platformGrid.set_column_spacing(20)
-#    platformGrid.set_row_spacing(10)
-    #   mainGrid.set_row_spacing(10)
-#    platformFrame = Gtk.Frame(hexpand=True)
-#    mainGrid.attach(platformFrame,0,0,1,1)
- #   platformFrame.set_child(platformGrid)
+    gpu_image = (
+        get_gpuz_vendor_logo_pixbuf("")
+        or GdkPixbuf.Pixbuf.new_from_file_at_size(const.APP_LOGO_PNG, 38, 38)
+    )
+    image_renderer = Gtk.Picture.new_for_pixbuf(gpu_image)
+    image_renderer.set_content_fit(Gtk.ContentFit.CONTAIN)
+    image_renderer.set_size_request(38, 38)
+    image_renderer.set_valign(Gtk.Align.CENTER)
+    h_box.append(image_renderer)
 
-    platformLabel = Gtk.Label()
-    platformLabel.add_css_class(css_class="toolbar")
-#    setMargin(platformLabel,300,10,10)
-    platformLabel.set_text("Available Platform(s):")
- #   platformGrid.attach(platformLabel, 0, 1, 1, 1)
-
-    h_box.append(platformLabel)
-
-#    h_device_box = Gtk.Box.new(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
-#    h_device_box.set_halign(Gtk.Align.START)
-#    setMargin(h_device_box,10,10,10)
     platform_list = Gtk.StringList()
-
     platform_names = getPlatformNames()
-
     for i in platform_names:
         platform_list.append(i)
 
+    platformLabel = Gtk.Label.new("Platform")
+    platformLabel.add_css_class("caption")
+    platformLabel.add_css_class("dim-label")
+    platformLabel.set_halign(Gtk.Align.START)
+
     platform_dropdown = Gtk.DropDown()
     self.opencl_platform_dropdown = platform_dropdown
-    platform_dropdown.add_css_class(css_class="card")
     platform_dropdown.set_model(platform_list)
+    platform_dropdown.connect("notify::selected-item", selectPlatform)
 
-    platform_dropdown.connect("notify::selected-item",selectPlatform)
+    platform_box = Gtk.Box.new(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+    platform_box.set_valign(Gtk.Align.CENTER)
+    platform_box.append(platformLabel)
+    platform_box.append(platform_dropdown)
+    h_box.append(platform_box)
 
-    h_box.append(platform_dropdown)
-
-    AvailableDevices = Gtk.Label()
-    
-    AvailableDevices.set_label("Available Device(s) :")
-    setMargin(AvailableDevices,50,10,10)
-    h_box.append(AvailableDevices)
-#    platformGrid.attach_next_to(AvailableDevices, platformLabel, Gtk.PositionType.BOTTOM, 2, 1)
+    AvailableDevices = Gtk.Label.new("Device")
+    AvailableDevices.add_css_class("caption")
+    AvailableDevices.add_css_class("dim-label")
+    AvailableDevices.set_halign(Gtk.Align.START)
 
     Devices_list = Gtk.StringList()
     Devices_dropdown = Gtk.DropDown()
     self.opencl_devices_dropdown = Devices_dropdown
-    Devices_dropdown.add_css_class(css_class="card")
     Devices_dropdown.set_model(Devices_list)
-    setMargin(Devices_dropdown,20,10,10)
-    Devices_dropdown.connect("notify::selected-item",selectDevice)
-    h_box.append(Devices_dropdown)
+    Devices_dropdown.connect("notify::selected-item", selectDevice)
 
-    gpu_image = Gtk.Image()
-    gpu_image = GdkPixbuf.Pixbuf.new_from_file_at_size(const.APP_LOGO_PNG, 100, 100)
-    image_renderer = Gtk.Picture.new_for_pixbuf(gpu_image)
-    Devices_dropdown.set_margin_end(10)
-    h_box.append(image_renderer)
+    device_box = Gtk.Box.new(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+    device_box.set_valign(Gtk.Align.CENTER)
+    device_box.append(AvailableDevices)
+    device_box.append(Devices_dropdown)
+    h_box.append(device_box)
 
-#    platformGrid.attach_next_to(Devices_dropdown, AvailableDevices, Gtk.PositionType.RIGHT, 20, 1)
-
-    numberOfDevicesEntry = Gtk.Entry()
-    setMargin(numberOfDevicesEntry,30,10,10)
-
-    setMargin(platform_dropdown,30,10,10)
     if platform_names:
         platform_dropdown.set_selected(0)
     selectPlatform(platform_dropdown, 0)
@@ -857,9 +841,6 @@ def openCL(self, tab, preloaded_platforms=None):
 #    h_device_box.append(numberOfDevices)
 #    platformGrid.attach_next_to(numberOfDevices, Devices_dropdown, Gtk.PositionType.RIGHT, 1, 1)
 
-    numberOfDevicesEntry.set_max_length(2)
-
-#    platformGrid.attach_next_to(numberOfDevicesEntry, numberOfDevices, Gtk.PositionType.RIGHT, 1, 1)
     tab.append(h_box)
     tab.append(split_view_container)
     return tab

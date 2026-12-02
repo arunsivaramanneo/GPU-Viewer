@@ -28,6 +28,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Gtk, Gio, GObject, Adw, GdkPixbuf, Pango, GLib
 from Common import fetchContentsFromCommand, create_scrollbar,setup_expander,bind_expander,bind2,copyContentsFromFile,getVulkanVersion,getDriverVersion,getRamInGb,getLogo,bind1,add_tree_node,add_tree_node2,ExpandDataObject,createMainFile, getGpuImage, setMargin,getDeviceSize,bind3,ExpandDataObject2,bind4, parse_vulkan_devices, create_sidebar_toggle
+from OpenGLViewer import get_gpuz_vendor_logo_pixbuf
 import Filenames
 import re
 import os
@@ -43,6 +44,7 @@ from vulkan_parsing import (
     extract_memory_heaps,
     extract_memory_types,
     extract_format_feature_lines,
+    extract_vulkan_header_subtitle,
     parse_lscpu_device_info,
     parse_meminfo_lines,
     parse_pipeline_lines,
@@ -811,7 +813,6 @@ def create_vulkan_tab_content(self):
         fetch_vulkan_device_memory_types_lhs_command = "cat %s | %s | awk '/./'" %(Filenames.vulkan_device_memory_types_file,Filenames.remove_rhs_Command)
         fetch_vulkan_device_memory_types_rhs_command = "cat %s | grep -oE 'heapIndex.*|count.*' | grep -o '= .*' " %(Filenames.vulkan_device_memory_types_file)
         fetch_vulkan_device_memory_types_property_flags_command = "cat %s | grep propertyFlags | grep -o  =.* | grep -o ' .*' |  %s " %(Filenames.vulkan_device_memory_types_file,Filenames.remove_rhs_Command)
-        #os.system("cat /tmp/gpu-viewer/vulkaninfo.txt | awk '/GPU%d/{flag=1;next}/VkPhysicalDeviceFeatures:/{flag=0}flag'|awk '/VkPhysicalDeviceMemoryProperties:/{flag=1; next}/VkPhysicalDeviceFeatures:/{flag=0} flag' > /tmp/gpu-viewer/VKDMemoryType.txt" % GPUname)
 
         write_lines(
             Filenames.vulkan_device_memory_types_file,
@@ -819,9 +820,7 @@ def create_vulkan_tab_content(self):
         )
     
         vulkan_memory_types_lhs = fetchContentsFromCommand(fetch_vulkan_device_memory_types_lhs_command)
-
         vulkan_memory_types_rhs = fetchContentsFromCommand(fetch_vulkan_device_memory_types_rhs_command)
-
         vulkan_memory_types_property_flags = fetchContentsFromCommand(fetch_vulkan_device_memory_types_property_flags_command)
 
         j = 0
@@ -834,11 +833,8 @@ def create_vulkan_tab_content(self):
                 else:
                     mRhs.append(" ")
 
-        propertyFlag = ["DEVICE_LOCAL","HOST_VISIBLE_BIT","HOST_COHERENT_BIT","HOST_CACHED_BIT","LAZILY_ALLOCATED_BIT","PROTECTED_BIT","DEVICE_COHERENT_BIT_AMD","DEVICE_UNCACHED_BIT_AMD","RDMA_CAPABLE_BIT_NV"]
-
         def update_ui():
             MemoryTab_Store.remove_all()
-        #    TreeMemory.set_model(MemoryTab_Store)
             groupName = None
             toprow = None
             for i in range(len(vulkan_memory_types_lhs)):
@@ -848,30 +844,20 @@ def create_vulkan_tab_content(self):
                             toprow = ExpandDataObject((vulkan_memory_types_lhs[i].strip('\n')).strip("\t")," ",)
                         else:
                             MemoryTab_Store.append(toprow)
-                    #   iter = MemoryTab_Store.append(None,[(vulkan_memory_types_lhs[i].strip('\n')).strip("\t")," ",const.BGCOLOR3,const.COLOR3])
                             toprow = ExpandDataObject((vulkan_memory_types_lhs[i].strip('\n')).strip("\t")," ",)
-                    #    MemoryTab_Store.append(iter)
-                    #    groupName = vulkan_memory_types_lhs[i]
                         continue
                     if "\t\t" in vulkan_memory_types_lhs[i] and "\t\t\t" not in vulkan_memory_types_lhs[i]:
-                    #    iter2 = MemoryTab_Store.append(iter,[(vulkan_memory_types_lhs[i].strip('\n')).strip("\t"),mRhs[i],background_color,const.COLOR3])
                         iter2 = ExpandDataObject((vulkan_memory_types_lhs[i].strip('\n')).strip("\t"),mRhs[i])
                         if toprow:
                             toprow.children.append(iter2)
-                    #    MemoryTab_Store.append(iter)
-                    #    groupName = vulkan_memory_types_lhs[i]
                         continue
                     if "\t\t\t" in vulkan_memory_types_lhs[i] and "\t\t\t\t" not in vulkan_memory_types_lhs[i]:
-                    #    iter3 = MemoryTab_Store.append(iter2,[((vulkan_memory_types_lhs[i].strip('\n')).strip("\t")).replace("MEMORY_PROPERTY_",""),mRhs[i],background_color,const.COLOR3])
                         iter3 = ExpandDataObject((((vulkan_memory_types_lhs[i].strip('\n')).strip("\t")).replace("MEMORY_PROPERTY_","")),mRhs[i])
                         if 'iter2' in locals() and iter2:
                              iter2.children.append(iter3)
-                    #    print(vulkan_memory_types_lhs[i])
-                    #    iter.children.append(iter2)
                         groupName = vulkan_memory_types_lhs[i]
                         continue
                     else:
-                    #    MemoryTab_Store.append(iter3,[((vulkan_memory_types_lhs[i].strip('\n')).strip("\t")).replace("FORMAT_","")," ",background_color,const.COLOR3])
                         iter4 = ExpandDataObject(((vulkan_memory_types_lhs[i].strip('\n')).strip("\t")).replace("FORMAT_","")," ",)
                         if 'iter3' in locals() and iter3:
                              iter3.children.append(iter4)
@@ -889,12 +875,9 @@ def create_vulkan_tab_content(self):
             )
 
             vulkan_memory_heaps_lhs = fetchContentsFromCommand(fetch_vulkan_device_memory_heaps_lhs_command)
-
             vulkan_memory_heaps_rhs = fetchContentsFromCommand(fetch_vulkan_device_memory_heaps_rhs_command)
 
             HeapTab_Store.remove_all()
-        #    TreeHeap.set_model(HeapTab_Store)
-
             vulkan_memory_heaps_lhs = [i.strip('\t') for i in vulkan_memory_heaps_lhs]
 
             j = 0
@@ -908,42 +891,19 @@ def create_vulkan_tab_content(self):
                             else:
                                 HeapTab_Store.append(toprow)
                                 toprow = ExpandDataObject(vulkan_memory_heaps_lhs[i],"")
-                        #    iter = HeapTab_Store.append(None,[vulkan_memory_heaps_lhs[i],"",const.BGCOLOR3])
-                        #    toprow = ExpandDataObject((text.strip('\n')).replace(' count',''), vulkan_device_limits_rhs[j].strip('\n')
-                        #    HeapTab_Store.append(toprow)
                             HCount = HCount + 1
                             iter = vulkan_memory_heaps_lhs[i]
                             continue
                         if "None" in vulkan_memory_heaps_lhs[i] or "MEMORY_HEAP" in vulkan_memory_heaps_lhs[i] and "memoryHeaps" not in vulkan_memory_heaps_lhs[i]:
-                        #    HeapTab_Store.append(iter2,[vulkan_memory_heaps_lhs[i],"",setBackgroundColor(i)])
-                            # childrow was using childrow but variable name not defined in this scope?
-                            # Wait, childrow is not defined in this block.
-                            # It seems I am looking at lines 777.
-                            # childrow is used?
-                            # childchildrow = ExpandDataObject(vulkan_memory_heaps_lhs[i], " ")
-                            # childrow.children.append(childchildrow)
-                            # Where is childrow defined?
-                            # It is NOT defined in this loop efficiently.
-                            # It seems there is another bug: 'childrow' referenced before assignment at 778.
-                            # And 'childrow' assigned at 785 (later).
-                            # I will assume childrow logic is also broken.
-                            # But I will fix toprow as requested.
-                            # And define childrow = None.
-
                             childchildrow = ExpandDataObject(vulkan_memory_heaps_lhs[i], " ")
                             if 'childrow' in locals() and childrow:
                                  childrow.children.append(childchildrow)
                             else:
-                                 # If childrow not defined, append to toprow?
                                  if toprow:
                                      toprow.children.append(childchildrow)
-
-                        #    toprow.children.append(childrow)
-                        #    HeapTab_Store.append(toprow)
                             iter = vulkan_memory_heaps_lhs[i]
                             continue
                         if "size" in vulkan_memory_heaps_lhs[i] or "budget" in vulkan_memory_heaps_lhs[i] or "usage" in vulkan_memory_heaps_lhs[i]:
-                        #    iter2 = HeapTab_Store.append(iter,[vulkan_memory_heaps_lhs[i],getDeviceSize(vulkan_memory_heaps_rhs[j]),setBackgroundColor(i)])
                             childrow = ExpandDataObject(vulkan_memory_heaps_lhs[i], getDeviceSize(vulkan_memory_heaps_rhs[j]))
                             if toprow:
                                 toprow.children.append(childrow)
@@ -952,27 +912,20 @@ def create_vulkan_tab_content(self):
                             continue
                         else:
                             if "None" not in vulkan_memory_heaps_lhs[i] or "MEMORY_HEAP" not in vulkan_memory_heaps_lhs[i]:
-                        #    iter2 = HeapTab_Store.append(iter,[vulkan_memory_heaps_lhs[i],"",setBackgroundColor(i)])
                                 childrow = ExpandDataObject(vulkan_memory_heaps_lhs[i], " ")
                                 iter = vulkan_memory_heaps_lhs[i]
                                 if toprow:
                                     toprow.children.append(childrow)
-
-                #    toprow.children.append(childrow)
             if toprow:
                 HeapTab_Store.append(toprow)
 
-        #    TreeHeap.expand_all()
             labe13 = "Memory Heaps (%d)" %(HCount)
             heapColumnLhs.set_title(labe13)
-         #   notebook.set_tab_label(MemoryHeapTab,Gtk.Label(label=labe13))
             label2 = "Memory Types (%d) " %(len(vulkan_memory_types_property_flags))
             memoryTypesColumnLhs.set_title(label2)
 
-            # Hide spinners and show content
             hide_spinner_for_tab("Memory Types")
             hide_spinner_for_tab("Memory Heaps")
-        #    notebook.set_tab_label(MemoryTab,Gtk.Label(label=label2))
 
         GLib.idle_add(update_ui)
     def Queues(GPUname):
@@ -1435,9 +1388,13 @@ def create_vulkan_tab_content(self):
 
         threading.Thread(target=load_gpu_background, daemon=True).start()
 
-        gpu_image = getGpuImage(gpu_list[idx])
+        gpu_image = get_gpuz_vendor_logo_pixbuf(gpu_list[idx]) or getGpuImage(gpu_list[idx])
         if gpu_image is not None:
             image_renderer.set_pixbuf(gpu_image)
+
+        subtitle_text = extract_vulkan_header_subtitle(get_vulkaninfo_content(), text)
+        gpu_subtitle_label.set_text(subtitle_text)
+        gpu_subtitle_label.set_visible(bool(subtitle_text))
 
     """
     Creates the content for the first tab, featuring a label and a
@@ -1448,22 +1405,25 @@ def create_vulkan_tab_content(self):
 
     top_box = Gtk.Box.new(Gtk.Orientation.HORIZONTAL, 10)
     top_box.set_halign(Gtk.Align.CENTER)
-    top_box.set_margin_top(10)
-    top_box.set_margin_bottom(10)
-    top_box.set_margin_start(10)
-    
-    # Create a horizontal box to place the label and gpu_dropdown side-by-side
-    h_box = Gtk.Box.new(Gtk.Orientation.HORIZONTAL, 10)
-    h_box.set_halign(Gtk.Align.CENTER)
-    
-    # Add a top margin to create space between the header bar and the content
-    h_box.set_margin_top(10)
-    h_box.set_margin_bottom(10)
-    h_box.set_margin_start(10)
+    top_box.set_margin_top(16)
+    top_box.set_margin_bottom(8)
+    top_box.set_margin_start(12)
+    top_box.set_margin_end(12)
 
-    # Create the label for the devices
-    label = Gtk.Label.new("Available Device(s) :")
-    h_box.append(label)
+    # Compact header bar (Option A: logo on the left + labeled device dropdown)
+    h_box = Gtk.Box.new(Gtk.Orientation.HORIZONTAL, 12)
+    h_box.set_halign(Gtk.Align.CENTER)
+
+    # Initial GPU Logo setup (left of the dropdown)
+    gpu_logo_pixbuf = (
+        get_gpuz_vendor_logo_pixbuf("")
+        or GdkPixbuf.Pixbuf.new_from_file_at_size(const.APP_LOGO_PNG, 38, 38)
+    )
+    image_renderer = Gtk.Picture.new_for_pixbuf(gpu_logo_pixbuf)
+    image_renderer.set_content_fit(Gtk.ContentFit.CONTAIN)
+    image_renderer.set_size_request(38, 38)
+    image_renderer.set_valign(Gtk.Align.CENTER)
+    h_box.append(image_renderer)
 
     # Create a list with some dummy device names
     if not hasattr(self, '_cached_gpu_list') or not hasattr(self, '_cached_vulkan_video_support'):
@@ -1483,22 +1443,27 @@ def create_vulkan_tab_content(self):
     
     # Create the gpu_dropdown, populated from the list of strings
     gpu_Dropdown = Gtk.DropDown()
-    gpu_Dropdown.add_css_class(css_class="card")
+    gpu_Dropdown.set_halign(Gtk.Align.START)
     gpu_Dropdown_list = Gtk.StringList()
     gpu_Dropdown.set_model(gpu_Dropdown_list)
     
     gpu_index_map = list(getattr(self, '_cached_gpu_index_map', []))
     for gpu in gpu_list:
         gpu_Dropdown_list.append(gpu)
-    gpu_Dropdown.set_margin_start(10)
-    gpu_Dropdown.set_margin_end(10)
-    h_box.append(gpu_Dropdown)
 
-    # Initial GPU Logo setup
-    gpu_logo_pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_size(const.APP_LOGO_PNG, 100, 100)
-    image_renderer = Gtk.Picture.new_for_pixbuf(gpu_logo_pixbuf)
-    image_renderer.set_margin_start(10)
-    h_box.append(image_renderer)
+    gpu_subtitle_label = Gtk.Label.new("")
+    gpu_subtitle_label.add_css_class("caption")
+    gpu_subtitle_label.add_css_class("dim-label")
+    gpu_subtitle_label.set_xalign(0.0)
+    gpu_subtitle_label.set_halign(Gtk.Align.START)
+    gpu_subtitle_label.set_ellipsize(Pango.EllipsizeMode.END)
+    gpu_subtitle_label.set_visible(False)
+
+    dropdown_box = Gtk.Box.new(Gtk.Orientation.VERTICAL, 3)
+    dropdown_box.set_valign(Gtk.Align.CENTER)
+    dropdown_box.append(gpu_Dropdown)
+    dropdown_box.append(gpu_subtitle_label)
+    h_box.append(dropdown_box)
 
     top_box.append(h_box)
 

@@ -236,3 +236,180 @@ def extract_device_limits(content, gpu_index):
         if "--" in line:
             return [item for item in limits[index + 1:] if item.strip()]
     return []
+
+
+def extract_vulkan_header_subtitle(content, gpu_index):
+    """Return a concise 'Device Type • Vulkan X.Y.Z • driver version • driverInfo' subtitle."""
+    device_type_map = {
+        "PHYSICAL_DEVICE_TYPE_DISCRETE_GPU": "Discrete GPU",
+        "PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU": "Integrated GPU",
+        "PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU": "Virtual GPU",
+        "PHYSICAL_DEVICE_TYPE_CPU": "CPU",
+        "PHYSICAL_DEVICE_TYPE_OTHER": "Other",
+    }
+    fields = {}
+    for line in gpu_block_lines(content, gpu_index):
+        stripped = line.strip()
+        if "=" not in stripped:
+            continue
+        key, val = (part.strip() for part in stripped.split("=", 1))
+        if key in ("apiVersion", "driverVersion", "deviceType", "driverName", "driverInfo") and key not in fields:
+            fields[key] = val
+            if len(fields) == 5:
+                break
+
+    parts = []
+    if "deviceType" in fields:
+        raw_type = fields["deviceType"]
+        parts.append(
+            device_type_map.get(
+                raw_type,
+                raw_type.replace("PHYSICAL_DEVICE_TYPE_", "").replace("_", " ").title(),
+            )
+        )
+    if "apiVersion" in fields:
+        api_ver = re.sub(r"\s*\([^)]*\)\s*$", "", fields["apiVersion"]).strip()
+        if api_ver:
+            parts.append(f"Vulkan {api_ver}")
+
+    driver_name = fields.get("driverName", "").strip()
+    driver_ver = re.sub(r"\s*\([^)]*\)\s*$", "", fields.get("driverVersion", "")).strip()
+    driver_str = " ".join(tok for tok in (driver_name, driver_ver) if tok)
+    if driver_str:
+        parts.append(driver_str)
+
+    driver_info = fields.get("driverInfo", "").strip()
+    if driver_info and driver_info != driver_name:
+        parts.append(driver_info)
+
+    return "  •  ".join(parts)
+
+
+def _indent_level(line):
+    """Return expanded indentation depth (tabs counted as 4 spaces) for vulkaninfo lines."""
+    expanded = line.expandtabs(4)
+    return len(expanded) - len(expanded.lstrip(" "))
+
+
+def _clean_size_token(raw_value, size_formatter=None):
+    """Normalize a vulkaninfo heap size/budget/usage value."""
+    match = re.match(r"^\s*(\d+(?:\.\d+)?)", raw_value)
+    if size_formatter is not None and match:
+        return size_formatter(match.group(1))
+    return raw_value.strip()
+
+
+def parse_memory_heaps_and_types(content, gpu_index, size_formatter=None):
+    """Parse memoryHeaps and memoryTypes for a GPU and group types under their heapIndex."""
+    heaps = []
+    heap_by_index = {}
+    current_heap = None
+    in_heap_flags = False
+
+    for line in extract_memory_heaps(content, gpu_index):
+        stripped = line.strip()
+        if not stripped:
+            continue
+        heap_match = re.match(r"^memoryHeaps\[(\d+)\]\s*:$", stripped)
+        if heap_match:
+            idx = int(heap_match.group(1))
+            current_heap = {
+                "index": idx,
+                "label": f"memoryHeaps[{idx}]",
+                "size": "",
+                "properties": [],
+                "flags": [],
+                "types": [],
+            }
+            heaps.append(current_heap)
+            heap_by_index[idx] = current_heap
+            in_heap_flags = False
+            continue
+
+        if current_heap is None:
+            continue
+
+        if stripped.startswith("flags:"):
+            in_heap_flags = True
+            continue
+
+        if "=" in stripped and not stripped.startswith("MEMORY_HEAP_"):
+            in_heap_flags = False
+            key, val = (part.strip() for part in stripped.split("=", 1))
+            if key in ("size", "budget", "usage"):
+                formatted = _clean_size_token(val, size_formatter)
+                if key == "size":
+                    current_heap["size"] = formatted
+                current_heap["properties"].append((key, formatted))
+            continue
+
+        if in_heap_flags:
+            current_heap["flags"].append(stripped)
+
+    types = []
+    current_type = None
+    sub_stack = []
+
+    for line in extract_memory_types(content, gpu_index):
+        stripped = line.strip()
+        if not stripped:
+            continue
+        type_match = re.match(r"^memoryTypes\[(\d+)\]\s*:$", stripped)
+        if type_match:
+            idx = int(type_match.group(1))
+            current_type = {
+                "index": idx,
+                "label": f"memoryTypes[{idx}]",
+                "heap_index": None,
+                "property_flags": [],
+                "subsections": [],
+            }
+            types.append(current_type)
+            sub_stack = []
+            continue
+
+        if current_type is None:
+            continue
+
+        indent = _indent_level(line)
+        if stripped.startswith("heapIndex"):
+            _, val = stripped.split("=", 1)
+            try:
+                current_type["heap_index"] = int(val.strip())
+            except ValueError:
+                current_type["heap_index"] = None
+            sub_stack = []
+            continue
+
+        if stripped.startswith("propertyFlags"):
+            sub_stack = [("propertyFlags", indent)]
+            continue
+
+        if sub_stack and sub_stack[0][0] == "propertyFlags" and indent > sub_stack[0][1]:
+            flag = stripped.replace("MEMORY_PROPERTY_", "")
+            current_type["property_flags"].append(flag)
+            continue
+
+        if sub_stack and sub_stack[0][0] == "propertyFlags" and indent <= sub_stack[0][1]:
+            sub_stack = []
+
+        label = stripped.rstrip(":") if stripped.endswith(":") else stripped
+        label = label.replace("FORMAT_", "")
+        node = {"label": label, "children": []}
+        while sub_stack and sub_stack[-1][1] >= indent:
+            sub_stack.pop()
+        if sub_stack:
+            sub_stack[-1][0]["children"].append(node)
+        else:
+            current_type["subsections"].append(node)
+        sub_stack.append((node, indent))
+
+    unassigned = []
+    for mtype in types:
+        h_idx = mtype["heap_index"]
+        if h_idx in heap_by_index:
+            heap_by_index[h_idx]["types"].append(mtype)
+        else:
+            unassigned.append(mtype)
+
+    return heaps, types, unassigned

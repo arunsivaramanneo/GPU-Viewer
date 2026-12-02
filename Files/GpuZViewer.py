@@ -59,8 +59,8 @@ def get_gpuz_css(is_dark: bool = True) -> str:
     if is_dark:
         return """
 .gpuz-container {
-    background-color: #222222;
-    color: #ffffff;
+    background-color: #12141a;
+    color: #f8fafc;
     padding: 6px;
 }
 
@@ -69,29 +69,29 @@ def get_gpuz_css(is_dark: bool = True) -> str:
 .gpuz-container viewport,
 .gpuz-card-page,
 .gpuz-system-page {
-    background-color: #222222;
+    background-color: #12141a;
 }
 
 .gpuz-container headerbar {
     background-image: linear-gradient(
         to bottom,
-        #181818,
-        #111111
+        #1e2432,
+        #151923
     );
-    background-color: #181818;
-    color: #ffffff;
+    background-color: #1a1f2b;
+    color: #f8fafc;
 }
 
 .gpuz-header-frame {
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.10);
     border-radius: 8px;
     background-image: linear-gradient(
         to bottom,
-        #282828,
-        #1c1c1c
+        #222836,
+        #191e29
     );
-    background-color: #222222;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    background-color: #1d222e;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
     padding: 6px 10px;
     margin-bottom: 4px;
 }
@@ -107,19 +107,20 @@ def get_gpuz_css(is_dark: bool = True) -> str:
     margin-top: 3px;
     margin-bottom: 3px;
     padding: 0 0 5px 0;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.09);
     border-radius: 8px;
-    background-color: #262626;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    background-color: #1b1f29;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
 }
 
 .gpuz-section-header {
     background-image: linear-gradient(
         to bottom,
-        #181818,
-        #111111
+        #232938,
+        #1b1f29
     );
-    background-color: #181818;
+    background-color: #1f2432;
+    border-bottom: 1px solid rgba(212, 60, 80, 0.45);
     border-top-left-radius: 7px;
     border-top-right-radius: 7px;
     padding: 6px 10px;
@@ -127,28 +128,28 @@ def get_gpuz_css(is_dark: bool = True) -> str:
 }
 
 .gpuz-section-header image {
-    color: #ffffff;
+    color: #f8fafc;
 }
 
 .gpuz-section-title {
     font-size: 8.5pt;
     font-weight: 800;
-    color: #ffffff;
+    color: #f8fafc;
     letter-spacing: 0.6px;
     text-transform: uppercase;
 }
 
 .gpuz-section-sep {
-    background-color: #333333;
-    opacity: 0.6;
+    background-color: rgba(255, 255, 255, 0.08);
+    opacity: 0.8;
     margin: 0 0 3px 0;
     min-height: 1px;
 }
 
 .gpuz-section-header .gpuz-nav-btn {
-    background-color: #1a1a1a;
+    background-color: rgba(212, 60, 80, 0.12);
     border: 1px solid #d43c50;
-    color: #d43c50;
+    color: #ff6b7d;
     border-radius: 6px;
     font-weight: 600;
     padding: 3px 10px;
@@ -167,22 +168,22 @@ def get_gpuz_css(is_dark: bool = True) -> str:
 
 /* Classic GTK Frame for each field */
 .gpuz-field-frame {
-    border: 1px solid rgba(255, 255, 255, 0.10);
+    border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 5px;
-    background-color: #1a1a1a;
+    background-color: #131720;
     margin: 1px 0;
     transition: 150ms ease-in-out;
 }
 
 .gpuz-field-frame:hover {
-    border-color: rgba(255, 255, 255, 0.35);
-    background-color: #222222;
+    border-color: rgba(212, 60, 80, 0.55);
+    background-color: #181d28;
 }
 
 .gpuz-frame-label {
     font-size: 7.5pt;
     font-weight: 700;
-    color: rgba(255, 255, 255, 0.70);
+    color: rgba(226, 232, 240, 0.65);
     padding: 0 3px;
     margin-left: 4px;
 }
@@ -195,15 +196,15 @@ def get_gpuz_css(is_dark: bool = True) -> str:
 .gpuz-frame-value {
     font-size: 9pt;
     font-weight: 600;
-    color: #ffffff;
+    color: #f8fafc;
 }
 
 .gpuz-field-box {
-    border: 1px solid rgba(255, 255, 255, 0.10);
+    border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 4px;
     padding: 2px 6px;
     min-height: 20px;
-    background-color: #1a1a1a;
+    background-color: #131720;
 }
 
 .gpuz-api-checkbox {
@@ -243,11 +244,24 @@ def get_gpuz_css(is_dark: bool = True) -> str:
     min-height: 14px;
 }
 
-.gpuz-bottom-bar {
-    border-top: 1px solid rgba(255, 255, 255, 0.12);
+.gpuz-gpu-selector-bar {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
     padding: 5px 10px;
-    background-color: #181818;
-    box-shadow: 0 -1px 3px rgba(0, 0, 0, 0.3);
+    background-color: #12141a;
+}
+
+.gpuz-gpu-selector-bar dropdown,
+.gpuz-gpu-selector-bar dropdown > button {
+    background-color: transparent;
+    background-image: none;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 6px;
+    box-shadow: none;
+    color: #f8fafc;
+}
+
+.gpuz-gpu-selector-bar dropdown > button:hover {
+    background-color: rgba(255, 255, 255, 0.06);
 }
 
 .gpuz-card-page .gpuz-header-title,
@@ -465,11 +479,24 @@ def get_gpuz_css(is_dark: bool = True) -> str:
     min-height: 14px;
 }
 
-.gpuz-bottom-bar {
-    border-top: 1px solid rgba(0, 0, 0, 0.10);
+.gpuz-gpu-selector-bar {
+    border-bottom: 1px solid rgba(0, 0, 0, 0.10);
     padding: 5px 10px;
-    background-color: #e2e8f0;
-    box-shadow: 0 -1px 3px rgba(0, 0, 0, 0.06);
+    background-color: #eaedf1;
+}
+
+.gpuz-gpu-selector-bar dropdown,
+.gpuz-gpu-selector-bar dropdown > button {
+    background-color: transparent;
+    background-image: none;
+    border: 1px solid rgba(15, 23, 42, 0.16);
+    border-radius: 6px;
+    box-shadow: none;
+    color: #0f172a;
+}
+
+.gpuz-gpu-selector-bar dropdown > button:hover {
+    background-color: rgba(15, 23, 42, 0.05);
 }
 
 .gpuz-card-page .gpuz-header-title,
@@ -539,14 +566,25 @@ class GpuZView(Gtk.Box):
     Integrates Graphics Card, Sensors, and Advanced tabs with a GPU switcher bottom bar.
     """
 
-    def __init__(self, app, results: dict, summary_data: dict = None):
+    def __init__(
+        self,
+        app,
+        results: dict,
+        summary_data: dict = None,
+        embedded: bool = False,
+        system_only: bool = False,
+    ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         self.app = app
         self.results = results or {}
         self.summary_data = summary_data or {}
+        self.embedded = embedded
+        self.system_only = system_only
         self.selected_gpu_idx = 0
         self.sensor_timer_id = 0
         self._css_provider = None
+        self.header_bar = None
+        self.dashboard_button = None
         self.theme_btn = None
         self.repository_btn = None
         self._refresh_interval_dropdown = None
@@ -564,38 +602,52 @@ class GpuZView(Gtk.Box):
         self.tab_switcher.set_stack(self.view_stack)
         self.tab_switcher.set_policy(Adw.ViewSwitcherPolicy.WIDE)
 
-        # Header bar for GPU-Z View
-        self.header_bar = Adw.HeaderBar()
-        self.header_bar.set_title_widget(self.tab_switcher)
+        switcher_bar = None
+        if embedded and not system_only:
+            switcher_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+            switcher_bar.set_halign(Gtk.Align.CENTER)
+            switcher_bar.set_margin_top(6)
+            switcher_bar.set_margin_bottom(4)
+            switcher_bar.append(self.tab_switcher)
+        elif not embedded:
+            # Header bar for standalone GPU-Z View
+            self.header_bar = Adw.HeaderBar()
+            self.header_bar.set_title_widget(self.tab_switcher)
 
-        # Back / Dashboard Mode button on top left
-        self.dashboard_button = Gtk.Button()
-        self.dashboard_button.set_icon_name("view-grid-symbolic")
-        self.dashboard_button.add_css_class("flat")
-        self.dashboard_button.set_tooltip_text("Switch to Dashboard View (Ctrl+Z)")
-        self.dashboard_button.connect("clicked", lambda _: self.app.set_view_mode("dashboard"))
-        self.header_bar.pack_start(self.dashboard_button)
+            # Back / Dashboard Mode button on top left
+            self.dashboard_button = Gtk.Button()
+            self.dashboard_button.set_icon_name("view-grid-symbolic")
+            self.dashboard_button.add_css_class("flat")
+            self.dashboard_button.set_tooltip_text("Switch to Dashboard View")
+            self.dashboard_button.connect("clicked", lambda _: self.app.set_view_mode("dashboard"))
+            self.header_bar.pack_start(self.dashboard_button)
 
-        # Theme and repository controls on the right
-        self.repository_btn = Gtk.Button()
-        self.repository_btn.add_css_class("flat")
-        self.repository_btn.set_tooltip_text("Open GPU-Viewer GitHub repository")
-        self.repository_btn.connect("clicked", self._open_repository)
-        self.header_bar.pack_end(self.repository_btn)
+            # Theme and repository controls on the right
+            self.repository_btn = Gtk.Button()
+            self.repository_btn.add_css_class("flat")
+            self.repository_btn.set_tooltip_text("Open GPU-Viewer GitHub repository")
+            self.repository_btn.connect("clicked", self._open_repository)
+            self.header_bar.pack_end(self.repository_btn)
 
-        if hasattr(self.app, "_on_theme_button_clicked"):
-            self.theme_btn = Gtk.Button()
-            self.theme_btn.add_css_class("flat")
-            self.theme_btn.connect("clicked", self._on_theme_btn_clicked)
-            self.header_bar.pack_end(self.theme_btn)
+            if hasattr(self.app, "_on_theme_button_clicked"):
+                self.theme_btn = Gtk.Button()
+                self.theme_btn.add_css_class("flat")
+                self.theme_btn.connect("clicked", self._on_theme_btn_clicked)
+                self.header_bar.pack_end(self.theme_btn)
 
-        self.append(self.header_bar)
+            self.append(self.header_bar)
 
         # Apply initial theme matching dashboard
         self.apply_theme()
 
         # Extract GPUs
         self.gpus = self._extract_gpu_list()
+
+        if system_only:
+            self.system_page = self._build_system_tab()
+            self.append(self.system_page)
+            self.connect("destroy", self._on_destroy)
+            return
 
         # Build Tab 1: Graphics Card
         self.card_page = self._build_graphics_card_tab()
@@ -609,17 +661,20 @@ class GpuZView(Gtk.Box):
             self.sensors_page, "sensors", "Sensors", "utilities-system-monitor-symbolic"
         )
 
-        # Build Tab 3: System Information (replaces legacy Advanced tab)
-        self.system_page = self._build_system_tab()
-        self.view_stack.add_titled_with_icon(
-            self.system_page, "system", "System", "computer-symbolic"
-        )
+        if not embedded:
+            self.system_page = self._build_system_tab()
+            self.view_stack.add_titled_with_icon(
+                self.system_page, "system", "System", "computer-symbolic"
+            )
 
+        self.gpu_selector_bar = self._build_gpu_selector_bar()
+        self.append(self.gpu_selector_bar)
+        if self.embedded and self.gpu_capabilities_section is not None:
+            self.append(self.gpu_capabilities_section)
+        if switcher_bar is not None:
+            self.append(switcher_bar)
         self.append(self.view_stack)
 
-        # Bottom Bar: Multi-GPU selector
-        self.bottom_bar = self._build_bottom_bar()
-        self.append(self.bottom_bar)
         self.view_stack.connect("notify::visible-child-name", self._on_view_changed)
         self._update_gpu_selector_visibility()
 
@@ -664,6 +719,8 @@ class GpuZView(Gtk.Box):
                 self._css_provider,
                 Gtk.STYLE_PROVIDER_PRIORITY_USER,
             )
+        if hasattr(self, "gpu_selector_logo"):
+            self._update_gpu_selector_logo()
 
     def _open_repository(self, _button):
         if not Gio.AppInfo.launch_default_for_uri(const.GITHUB_LINK, None):
@@ -1027,21 +1084,6 @@ class GpuZView(Gtk.Box):
     def _load_header_logo_pixbuf(self, path: str) -> GdkPixbuf.Pixbuf:
         return GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 38, 38, True)
 
-    def _get_vendor_logo_path(self, vendor_id_str: str) -> str:
-        """Return the selected GPU vendor's logo image path."""
-        try:
-            vendor_id = int(vendor_id_str, 16)
-        except (TypeError, ValueError):
-            vendor_id = None
-
-        if vendor_id == 0x1002:
-            return self._resolve_image_path("AMD_D.png")
-        if vendor_id == 0x10de:
-            return self._resolve_image_path("nvidia_logo.png")
-        if vendor_id == 0x8086:
-            return self._resolve_image_path("intel-logo.png")
-        return self._resolve_image_path("about-us.png")
-
     def _get_distro_logo_path(self, os_str: str) -> str:
         """Return the official Linux distribution logo image path based on OS name."""
         query = (os_str or "").lower()
@@ -1128,7 +1170,6 @@ class GpuZView(Gtk.Box):
         self._hw_live_labels = {}
 
         gpu = self._get_current_gpu()
-        gpu_name = self._get_gpu_display_name(gpu)
         v_id = gpu.get("vendor_id", "")
         d_id = gpu.get("device_id", "")
         vk_dev = self._get_vulkan_device(v_id, d_id) or {}
@@ -1196,39 +1237,6 @@ class GpuZView(Gtk.Box):
         has_vdpau        = vdpau_data.get("supported", False)
         has_raytracing   = bool(has_rt)
         has_mesh_shaders = bool(has_mesh)
-
-        # ── Header Box: Logo + Name ────────────────────────────────────
-        header_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        header_box.add_css_class("gpuz-header-frame")
-
-        logo_path = self._get_vendor_logo_path(v_id)
-        try:
-            pixbuf = self._load_header_logo_pixbuf(logo_path)
-            logo_img = Gtk.Picture.new_for_pixbuf(pixbuf)
-            logo_img.set_size_request(38, 38)
-            header_box.append(logo_img)
-        except Exception:
-            pass
-
-        title_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
-        title_box.set_valign(Gtk.Align.CENTER)
-        name_lbl = Gtk.Label(label=gpu_name)
-        name_lbl.add_css_class("gpuz-header-title")
-        name_lbl.set_halign(Gtk.Align.START)
-        name_lbl.set_wrap(True)
-        name_lbl.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
-        if hasattr(Gtk, "NaturalWrapMode") and hasattr(name_lbl, "set_natural_wrap_mode"):
-            name_lbl.set_natural_wrap_mode(Gtk.NaturalWrapMode.NONE)
-        title_box.append(name_lbl)
-
-        sub_text = f"Card: {gpu.get('card_name', 'card0')} • PCI: {gpu.get('pci_address', '—')}"
-        sub_lbl = Gtk.Label(label=sub_text)
-        sub_lbl.add_css_class("dim-label")
-        sub_lbl.set_halign(Gtk.Align.START)
-        title_box.append(sub_lbl)
-
-        header_box.append(title_box)
-        self.card_content_box.append(header_box)
 
         # Helper: build a row of 1–5 fields.
         # Each item is (label, value) or (label, value, live_key).
@@ -1331,14 +1339,9 @@ class GpuZView(Gtk.Box):
             section_box.set_sensitive(False)
             section_box.set_opacity(0.55)
 
-        # ── Graphics, Compute & Video Acceleration (below Header) ──────
-        tech_frame = _make_section(
-            "Graphics, Compute & Video Acceleration",
-            const.ABOUT_US_PNG,
-            fallback_icon_name="preferences-system-symbolic",
-        )
-
         tech_flow = Gtk.FlowBox()
+        tech_flow.add_css_class("gpuz-api-status-row")
+        tech_flow.set_halign(Gtk.Align.CENTER)
         tech_flow.set_selection_mode(Gtk.SelectionMode.NONE)
         tech_flow.set_max_children_per_line(8)
         tech_flow.set_min_children_per_line(4)
@@ -1365,8 +1368,17 @@ class GpuZView(Gtk.Box):
             b = self._make_tech_badge(name, supported)
             tech_flow.append(b)
 
-        tech_frame.append(tech_flow)
-        self.card_content_box.append(tech_frame)
+        if getattr(self, "embedded", False):
+            previous_section = getattr(self, "gpu_capabilities_section", None)
+            if previous_section is not None:
+                parent = previous_section.get_parent()
+                if parent is not None:
+                    parent.remove(previous_section)
+            self.gpu_capabilities_section = tech_flow
+            if hasattr(self, "gpu_selector_bar"):
+                self.insert_child_after(tech_flow, self.gpu_selector_bar)
+        else:
+            self.card_content_box.append(tech_flow)
 
         # ── GPU Hardware Stats ─────────────────────────────────────────
         hw_frame = _make_section(
@@ -1723,23 +1735,21 @@ class GpuZView(Gtk.Box):
     _make_field_cell = _make_field_frame
 
     def _make_tech_badge(self, name: str, supported: bool) -> Gtk.Widget:
-        """Create a non-interactive API-support checkbox."""
-        checkbox = Gtk.CheckButton(label=name)
-        checkbox.set_active(supported)
-        checkbox.set_hexpand(True)
-        checkbox.add_css_class("gpuz-api-checkbox")
-        if supported:
-            checkbox.add_css_class("gpuz-api-supported")
-        else:
-            checkbox.add_css_class("gpuz-api-unsupported")
-
-        checkbox.connect(
-            "toggled",
-            lambda button: button.set_active(supported)
-            if button.get_active() != supported
-            else None,
+        """Create a compact, non-interactive API support indicator."""
+        badge = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+        indicator = Gtk.Image.new_from_icon_name(
+            "emblem-ok-symbolic" if supported else "window-close-symbolic"
         )
-        return checkbox
+        indicator.add_css_class("gpuz-api-supported" if supported else "gpuz-api-unsupported")
+        label = Gtk.Label(label=name)
+        label.add_css_class("gpuz-api-checkbox")
+        label.add_css_class("gpuz-api-supported" if supported else "gpuz-api-unsupported")
+        badge.append(indicator)
+        badge.append(label)
+        badge.set_tooltip_text(
+            f"{name}: {'Supported' if supported else 'Not detected'}"
+        )
+        return badge
 
     # -----------------------------------------------------------------------
     # Tab 2: Sensors Telemetry
@@ -2172,48 +2182,50 @@ class GpuZView(Gtk.Box):
         self.sys_content_box.append(mem_frame)
 
     # -----------------------------------------------------------------------
-    # Bottom Bar: Multi-GPU Switcher
+    # GPU Selector
     # -----------------------------------------------------------------------
 
-    def _build_bottom_bar(self) -> Gtk.Widget:
+    def _build_gpu_selector_bar(self) -> Gtk.Widget:
         bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        bar.add_css_class("gpuz-bottom-bar")
+        bar.add_css_class("gpuz-gpu-selector-bar")
+        bar.set_halign(Gtk.Align.CENTER)
 
-        lbl = Gtk.Label(label="Select GPU:")
-        lbl.add_css_class("gpuz-field-label")
-        lbl.set_valign(Gtk.Align.CENTER)
-        bar.append(lbl)
+        self.gpu_selector_logo = Gtk.Picture()
+        self.gpu_selector_logo.set_content_fit(Gtk.ContentFit.CONTAIN)
+        self.gpu_selector_logo.set_size_request(48, 38)
+        self.gpu_selector_logo.set_can_shrink(True)
+        self.gpu_selector_logo.set_valign(Gtk.Align.CENTER)
+        bar.append(self.gpu_selector_logo)
 
-        # GPU Dropdown labels
-        gpu_labels = []
-        for i, g in enumerate(self.gpus):
-            name = self._get_gpu_display_name(g)
-            gpu_labels.append(f"GPU {i}: {name}")
-
+        gpu_labels = [self._get_gpu_display_name(g) for g in self.gpus]
         if not gpu_labels:
-            gpu_labels = ["GPU 0: Default Graphics"]
+            gpu_labels = ["Default Graphics"]
 
         str_list = Gtk.StringList.new(gpu_labels)
         self.gpu_dropdown = Gtk.DropDown.new(str_list, None)
         self.gpu_dropdown.set_selected(0)
-        self.gpu_dropdown.set_hexpand(True)
+        self.gpu_dropdown.set_size_request(320, -1)
         self.gpu_dropdown.connect("notify::selected", self._on_gpu_selected)
+
+        self.gpu_dropdown.set_valign(Gtk.Align.CENTER)
         bar.append(self.gpu_dropdown)
+
+        self._update_gpu_selector_logo()
 
         return bar
 
     def update_summary_data(self, data: dict):
         """Update GPU list and refresh UI when fresh summary data arrives."""
         self.summary_data = data
+        if self.system_only:
+            self._refresh_system_content()
+            return
+
         self.gpus = self._extract_gpu_list()
 
-        gpu_labels = []
-        for i, g in enumerate(self.gpus):
-            name = self._get_gpu_display_name(g)
-            gpu_labels.append(f"GPU {i}: {name}")
-
+        gpu_labels = [self._get_gpu_display_name(g) for g in self.gpus]
         if not gpu_labels:
-            gpu_labels = ["GPU 0: Default Graphics"]
+            gpu_labels = ["Default Graphics"]
 
         if hasattr(self, "gpu_dropdown"):
             str_list = Gtk.StringList.new(gpu_labels)
@@ -2221,6 +2233,7 @@ class GpuZView(Gtk.Box):
             if self.selected_gpu_idx >= len(self.gpus):
                 self.selected_gpu_idx = 0
             self.gpu_dropdown.set_selected(self.selected_gpu_idx)
+            self._update_gpu_selector_logo()
 
         self._refresh_graphics_card_content()
         self._refresh_system_content()
@@ -2230,6 +2243,7 @@ class GpuZView(Gtk.Box):
         idx = dropdown.get_selected()
         if 0 <= idx < len(self.gpus):
             self.selected_gpu_idx = idx
+            self._update_gpu_selector_logo()
             self._refresh_graphics_card_content()
             self._update_sensors(rebuild_dashboard=True)
             self._scroll_gpu_pages_to_top()
@@ -2246,7 +2260,16 @@ class GpuZView(Gtk.Box):
 
     def _update_gpu_selector_visibility(self):
         visible_name = self.view_stack.get_visible_child_name()
-        self.bottom_bar.set_visible(visible_name != "system")
+        self.gpu_selector_bar.set_visible(visible_name != "system")
+
+    def _update_gpu_selector_logo(self):
+        gpu = self._get_current_gpu()
+        gpu_name = self._get_gpu_display_name(gpu)
+        from OpenGLViewer import get_gpuz_vendor_logo_pixbuf
+        from Common import getGpuImage
+
+        pixbuf = get_gpuz_vendor_logo_pixbuf(gpu_name) or getGpuImage(gpu_name)
+        self.gpu_selector_logo.set_pixbuf(pixbuf)
 
     # -----------------------------------------------------------------------
     # Sensor Polling Loop
