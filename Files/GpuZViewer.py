@@ -37,10 +37,8 @@ from gi.repository import Gtk, Adw, GLib, GdkPixbuf, Pango, Gdk, Gio
 
 import const
 import Filenames
-from Common import get_gpu_stats_for_index
+from Common import SparklineWidget, get_gpu_stats_for_index
 from SummaryViewer import (
-    _make_gauge_dashboard,
-    _update_gauge_dict,
     get_realtime_cpu_usage,
     get_realtime_cpu_temp,
     get_realtime_ram_usage,
@@ -59,8 +57,8 @@ def get_gpuz_css(is_dark: bool = True) -> str:
     if is_dark:
         return """
 .gpuz-container {
-    background-color: #12141a;
-    color: #f8fafc;
+    background-color: #222222;
+    color: #ffffff;
     padding: 6px;
 }
 
@@ -69,28 +67,20 @@ def get_gpuz_css(is_dark: bool = True) -> str:
 .gpuz-container viewport,
 .gpuz-card-page,
 .gpuz-system-page {
-    background-color: #12141a;
+    background-color: #181818;
 }
 
 .gpuz-container headerbar {
-    background-image: linear-gradient(
-        to bottom,
-        #1e2432,
-        #151923
-    );
-    background-color: #1a1f2b;
-    color: #f8fafc;
+    background-image: none;
+    background-color: #181818;
+    color: #ffffff;
 }
 
 .gpuz-header-frame {
     border: 1px solid rgba(255, 255, 255, 0.10);
     border-radius: 8px;
-    background-image: linear-gradient(
-        to bottom,
-        #222836,
-        #191e29
-    );
-    background-color: #1d222e;
+    background-image: none;
+    background-color: #181818;
     box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
     padding: 6px 10px;
     margin-bottom: 4px;
@@ -109,18 +99,14 @@ def get_gpuz_css(is_dark: bool = True) -> str:
     padding: 0 0 5px 0;
     border: 1px solid rgba(255, 255, 255, 0.09);
     border-radius: 8px;
-    background-color: #1b1f29;
+    background-color: #181818;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
 }
 
 .gpuz-section-header {
-    background-image: linear-gradient(
-        to bottom,
-        #232938,
-        #1b1f29
-    );
-    background-color: #1f2432;
-    border-bottom: 1px solid rgba(212, 60, 80, 0.45);
+    background-image: none;
+    background-color: #181818;
+    border-bottom: 1px solid #d43c50;
     border-top-left-radius: 7px;
     border-top-right-radius: 7px;
     padding: 6px 10px;
@@ -128,13 +114,13 @@ def get_gpuz_css(is_dark: bool = True) -> str:
 }
 
 .gpuz-section-header image {
-    color: #f8fafc;
+    color: #ffffff;
 }
 
 .gpuz-section-title {
     font-size: 8.5pt;
     font-weight: 800;
-    color: #f8fafc;
+    color: #ffffff;
     letter-spacing: 0.6px;
     text-transform: uppercase;
 }
@@ -170,20 +156,20 @@ def get_gpuz_css(is_dark: bool = True) -> str:
 .gpuz-field-frame {
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 5px;
-    background-color: #131720;
+    background-color: #181818;
     margin: 1px 0;
     transition: 150ms ease-in-out;
 }
 
 .gpuz-field-frame:hover {
-    border-color: rgba(212, 60, 80, 0.55);
-    background-color: #181d28;
+    border-color: #d43c50;
+    background-color: #222222;
 }
 
 .gpuz-frame-label {
     font-size: 7.5pt;
     font-weight: 700;
-    color: rgba(226, 232, 240, 0.65);
+    color: rgba(255, 255, 255, 0.68);
     padding: 0 3px;
     margin-left: 4px;
 }
@@ -196,7 +182,7 @@ def get_gpuz_css(is_dark: bool = True) -> str:
 .gpuz-frame-value {
     font-size: 9pt;
     font-weight: 600;
-    color: #f8fafc;
+    color: #ffffff;
 }
 
 .gpuz-field-box {
@@ -204,7 +190,7 @@ def get_gpuz_css(is_dark: bool = True) -> str:
     border-radius: 4px;
     padding: 2px 6px;
     min-height: 20px;
-    background-color: #131720;
+    background-color: #181818;
 }
 
 .gpuz-api-checkbox {
@@ -244,24 +230,131 @@ def get_gpuz_css(is_dark: bool = True) -> str:
     min-height: 14px;
 }
 
-.gpuz-gpu-selector-bar {
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-    padding: 5px 10px;
-    background-color: #12141a;
+.gpuz-summary-health-card {
+    border: 1px solid rgba(212, 60, 80, 0.38);
+    border-left: 3px solid #d43c50;
+    border-radius: 8px;
+    background-color: #222222;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.38);
+    padding: 8px 10px;
+    min-height: 72px;
 }
 
-.gpuz-gpu-selector-bar dropdown,
-.gpuz-gpu-selector-bar dropdown > button {
-    background-color: transparent;
-    background-image: none;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 6px;
-    box-shadow: none;
-    color: #f8fafc;
+.gpuz-summary-health-card:hover {
+    border-color: rgba(212, 60, 80, 0.75);
+    background-color: #292929;
 }
 
-.gpuz-gpu-selector-bar dropdown > button:hover {
-    background-color: rgba(255, 255, 255, 0.06);
+.gpuz-summary-health-heading,
+.gpuz-api-overview-group-heading,
+.gpuz-system-overview-heading {
+    color: #ffffff;
+    font-size: 8.5pt;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+}
+
+.gpuz-api-overview-card {
+    border: 1px solid rgba(212, 60, 80, 0.38);
+    border-left: 3px solid #d43c50;
+    border-radius: 8px;
+    background-color: #222222;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.38);
+    padding: 8px 10px;
+    min-height: 64px;
+    transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.gpuz-api-overview-card:hover {
+    border-color: rgba(212, 60, 80, 0.75);
+    background-color: #292929;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.48);
+}
+
+.gpuz-api-overview-card-vulkan {
+    border-color: rgba(212, 60, 80, 0.50);
+    border-left-color: #d43c50;
+    background-color: #282022;
+}
+
+.gpuz-api-overview-card-vulkan:hover {
+    border-color: rgba(212, 60, 80, 0.82);
+    background-color: #332428;
+    box-shadow: 0 4px 12px rgba(212, 60, 80, 0.30);
+}
+
+.gpuz-api-overview-card-opengl {
+    border-color: rgba(53, 132, 228, 0.48);
+    border-left-color: #3584e4;
+    background-color: #1d2633;
+    box-shadow: 0 2px 8px rgba(53, 132, 228, 0.24);
+}
+
+.gpuz-api-overview-card-opengl:hover {
+    border-color: rgba(98, 160, 234, 0.80);
+    background-color: #243246;
+    box-shadow: 0 4px 12px rgba(53, 132, 228, 0.34);
+}
+
+.gpuz-api-overview-card-opencl {
+    border-color: rgba(245, 194, 17, 0.50);
+    border-left-color: #f5c211;
+    background-color: #2b2818;
+    box-shadow: 0 2px 8px rgba(245, 194, 17, 0.20);
+}
+
+.gpuz-api-overview-card-opencl:hover {
+    border-color: rgba(245, 194, 17, 0.82);
+    background-color: #353019;
+    box-shadow: 0 4px 12px rgba(245, 194, 17, 0.30);
+}
+
+.gpuz-api-overview-value {
+    color: #ffffff;
+    font-size: 10pt;
+    font-weight: 700;
+}
+
+.gpuz-api-overview-detail {
+    color: rgba(255, 255, 255, 0.62);
+    font-size: 7.5pt;
+}
+
+.gpuz-summary-health-title {
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 8pt;
+    font-weight: 700;
+}
+
+.gpuz-summary-health-value {
+    color: #ffffff;
+    font-size: 15pt;
+    font-weight: 700;
+}
+
+.gpuz-summary-health-detail {
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 8pt;
+}
+
+.gpuz-sensor-metric-card {
+    border: 1px solid rgba(212, 60, 80, 0.38);
+    border-left: 3px solid #d43c50;
+    border-radius: 8px;
+    background-color: #222222;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.38);
+    padding: 8px 10px;
+    min-height: 72px;
+}
+
+.gpuz-sensor-metric-card:hover {
+    border-color: rgba(212, 60, 80, 0.75);
+    background-color: #292929;
+}
+
+.gpuz-sensor-metric-card .gpuz-summary-health-value {
+    font-size: 16pt;
 }
 
 .gpuz-card-page .gpuz-header-title,
@@ -299,30 +392,30 @@ def get_gpuz_css(is_dark: bool = True) -> str:
     else:
         return """
 .gpuz-container {
-    background-color: #eaedf1;
-    color: #0f172a;
+    background-color: #dcdcdc;
+    color: rgba(0, 0, 0, 0.87);
     padding: 6px;
 }
 
+.gpuz-container > stack,
+.gpuz-container scrolledwindow,
+.gpuz-container viewport,
+.gpuz-card-page,
+.gpuz-system-page {
+    background-color: #F8F8F8;
+}
+
 .gpuz-container headerbar {
-    background-image: linear-gradient(
-        to bottom,
-        #1e2430,
-        #161b24
-    );
-    background-color: #1e2430;
-    color: #f8fafc;
+    background-image: none;
+    background-color: #2B2B2B;
+    color: #F8F8F8;
 }
 
 .gpuz-header-frame {
     border: 1px solid rgba(15, 23, 42, 0.12);
     border-radius: 8px;
-    background-image: linear-gradient(
-        to bottom,
-        #1e2430,
-        #161b24
-    );
-    background-color: #1e2430;
+    background-image: none;
+    background-color: #F8F8F8;
     padding: 8px 12px;
     margin-bottom: 4px;
 }
@@ -330,12 +423,12 @@ def get_gpuz_css(is_dark: bool = True) -> str:
 .gpuz-header-title {
     font-size: 13pt;
     font-weight: 700;
-    color: #f8fafc;
+    color: rgba(0, 0, 0, 0.87);
     letter-spacing: 0.1px;
 }
 
 .gpuz-header-frame .dim-label {
-    color: rgba(255, 255, 255, 0.75);
+    color: rgba(0, 0, 0, 0.65);
 }
 
 .gpuz-section-box {
@@ -344,31 +437,155 @@ def get_gpuz_css(is_dark: bool = True) -> str:
     padding: 0 0 5px 0;
     border: 1px solid rgba(15, 23, 42, 0.12);
     border-radius: 8px;
-    background-color: #f8fafc;
+    background-color: #F8F8F8;
     box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
 }
 
 .gpuz-section-header {
-    background-image: linear-gradient(
-        to bottom,
-        #1e2430,
-        #161b24
-    );
-    background-color: #1e2430;
+    background-image: none;
+    background-color: #2B2B2B;
+    border-bottom: 1px solid #d43c50;
     border-top-left-radius: 7px;
     border-top-right-radius: 7px;
     padding: 6px 10px;
     margin: 0;
 }
 
+.gpuz-summary-health-card {
+    border: 1px solid rgba(212, 60, 80, 0.32);
+    border-left: 3px solid #d43c50;
+    border-radius: 8px;
+    background-color: #ffffff;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+    padding: 8px 10px;
+    min-height: 72px;
+}
+
+.gpuz-summary-health-card:hover {
+    border-color: rgba(212, 60, 80, 0.65);
+    background-color: #fffafa;
+}
+
+.gpuz-summary-health-heading,
+.gpuz-api-overview-group-heading,
+.gpuz-system-overview-heading {
+    color: rgba(0, 0, 0, 0.87);
+    font-size: 8.5pt;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+}
+
+.gpuz-api-overview-card {
+    border: 1px solid rgba(212, 60, 80, 0.32);
+    border-left: 3px solid #d43c50;
+    border-radius: 8px;
+    background-color: #ffffff;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+    padding: 8px 10px;
+    min-height: 64px;
+    transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.gpuz-api-overview-card:hover {
+    border-color: rgba(212, 60, 80, 0.65);
+    background-color: #fffafa;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+}
+
+.gpuz-api-overview-card-vulkan {
+    border-color: rgba(212, 60, 80, 0.42);
+    border-left-color: #d43c50;
+    background-color: #fffafa;
+}
+
+.gpuz-api-overview-card-vulkan:hover {
+    border-color: rgba(212, 60, 80, 0.72);
+    background-color: #fff0f2;
+    box-shadow: 0 4px 12px rgba(212, 60, 80, 0.22);
+}
+
+.gpuz-api-overview-card-opengl {
+    border-color: rgba(28, 113, 216, 0.36);
+    border-left-color: #1c71d8;
+    background-color: #f3f8ff;
+    box-shadow: 0 2px 8px rgba(28, 113, 216, 0.15);
+}
+
+.gpuz-api-overview-card-opengl:hover {
+    border-color: rgba(28, 113, 216, 0.65);
+    background-color: #eaf3ff;
+    box-shadow: 0 4px 12px rgba(28, 113, 216, 0.24);
+}
+
+.gpuz-api-overview-card-opencl {
+    border-color: rgba(181, 137, 0, 0.40);
+    border-left-color: #b58900;
+    background-color: #fff9e6;
+    box-shadow: 0 2px 8px rgba(181, 137, 0, 0.16);
+}
+
+.gpuz-api-overview-card-opencl:hover {
+    border-color: rgba(181, 137, 0, 0.70);
+    background-color: #fff3cc;
+    box-shadow: 0 4px 12px rgba(181, 137, 0, 0.24);
+}
+
+.gpuz-api-overview-value {
+    color: rgba(0, 0, 0, 0.87);
+    font-size: 10pt;
+    font-weight: 700;
+}
+
+.gpuz-api-overview-detail {
+    color: rgba(0, 0, 0, 0.62);
+    font-size: 7.5pt;
+}
+
+.gpuz-summary-health-title {
+    color: rgba(0, 0, 0, 0.65);
+    font-size: 8pt;
+    font-weight: 700;
+}
+
+.gpuz-summary-health-value {
+    color: rgba(0, 0, 0, 0.87);
+    font-size: 15pt;
+    font-weight: 700;
+}
+
+.gpuz-summary-health-detail {
+    color: rgba(0, 0, 0, 0.65);
+    font-size: 8pt;
+}
+
+.gpuz-sensor-metric-card {
+    border: 1px solid rgba(212, 60, 80, 0.32);
+    border-left: 3px solid #d43c50;
+    border-radius: 8px;
+    background-color: #ffffff;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+    padding: 8px 10px;
+    min-height: 72px;
+}
+
+.gpuz-sensor-metric-card:hover {
+    border-color: rgba(212, 60, 80, 0.65);
+    background-color: #fffafa;
+}
+
+.gpuz-sensor-metric-card .gpuz-summary-health-value {
+    font-size: 16pt;
+}
+
 .gpuz-section-header image {
-    color: #f8fafc;
+    color: #F8F8F8;
 }
 
 .gpuz-section-title {
     font-size: 8.5pt;
     font-weight: 800;
-    color: #f8fafc;
+    color: #F8F8F8;
     letter-spacing: 0.6px;
     text-transform: uppercase;
 }
@@ -381,9 +598,9 @@ def get_gpuz_css(is_dark: bool = True) -> str:
 }
 
 .gpuz-section-header .gpuz-nav-btn {
-    background-color: rgba(255, 255, 255, 0.12);
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    color: #ffffff;
+    background-color: rgba(212, 60, 80, 0.12);
+    border: 1px solid #d43c50;
+    color: #d43c50;
     border-radius: 6px;
     font-weight: 600;
     padding: 3px 10px;
@@ -405,20 +622,20 @@ def get_gpuz_css(is_dark: bool = True) -> str:
 .gpuz-field-frame {
     border: 1px solid rgba(15, 23, 42, 0.10);
     border-radius: 5px;
-    background-color: #ffffff;
+    background-color: #F8F8F8;
     margin: 1px 0;
     transition: 150ms ease-in-out;
 }
 
 .gpuz-field-frame:hover {
-    border-color: rgba(15, 23, 42, 0.25);
-    background-color: #f1f5f9;
+    border-color: #d43c50;
+    background-color: #F8F8F8;
 }
 
 .gpuz-frame-label {
     font-size: 7.5pt;
     font-weight: 700;
-    color: #475569;
+    color: rgba(0, 0, 0, 0.60);
     padding: 0 3px;
     margin-left: 4px;
 }
@@ -431,7 +648,7 @@ def get_gpuz_css(is_dark: bool = True) -> str:
 .gpuz-frame-value {
     font-size: 9pt;
     font-weight: 600;
-    color: #0f172a;
+    color: rgba(0, 0, 0, 0.87);
 }
 
 .gpuz-field-box {
@@ -439,7 +656,7 @@ def get_gpuz_css(is_dark: bool = True) -> str:
     border-radius: 4px;
     padding: 2px 6px;
     min-height: 20px;
-    background-color: #ffffff;
+    background-color: #F8F8F8;
 }
 
 .gpuz-api-checkbox {
@@ -477,26 +694,6 @@ def get_gpuz_css(is_dark: bool = True) -> str:
     -gtk-icon-size: 13px;
     min-width: 14px;
     min-height: 14px;
-}
-
-.gpuz-gpu-selector-bar {
-    border-bottom: 1px solid rgba(0, 0, 0, 0.10);
-    padding: 5px 10px;
-    background-color: #eaedf1;
-}
-
-.gpuz-gpu-selector-bar dropdown,
-.gpuz-gpu-selector-bar dropdown > button {
-    background-color: transparent;
-    background-image: none;
-    border: 1px solid rgba(15, 23, 42, 0.16);
-    border-radius: 6px;
-    box-shadow: none;
-    color: #0f172a;
-}
-
-.gpuz-gpu-selector-bar dropdown > button:hover {
-    background-color: rgba(15, 23, 42, 0.05);
 }
 
 .gpuz-card-page .gpuz-header-title,
@@ -573,6 +770,7 @@ class GpuZView(Gtk.Box):
         summary_data: dict = None,
         embedded: bool = False,
         system_only: bool = False,
+        sensor_only: bool = False,
     ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         self.app = app
@@ -580,6 +778,7 @@ class GpuZView(Gtk.Box):
         self.summary_data = summary_data or {}
         self.embedded = embedded
         self.system_only = system_only
+        self.sensor_only = sensor_only
         self.selected_gpu_idx = 0
         self.sensor_timer_id = 0
         self._css_provider = None
@@ -589,6 +788,7 @@ class GpuZView(Gtk.Box):
         self.repository_btn = None
         self._refresh_interval_dropdown = None
         self._syncing_refresh_interval = False
+        self._summary_metric_cards = {}
         self.add_css_class("gpuz-container")
 
         self.set_vexpand(True)
@@ -602,14 +802,7 @@ class GpuZView(Gtk.Box):
         self.tab_switcher.set_stack(self.view_stack)
         self.tab_switcher.set_policy(Adw.ViewSwitcherPolicy.WIDE)
 
-        switcher_bar = None
-        if embedded and not system_only:
-            switcher_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
-            switcher_bar.set_halign(Gtk.Align.CENTER)
-            switcher_bar.set_margin_top(6)
-            switcher_bar.set_margin_bottom(4)
-            switcher_bar.append(self.tab_switcher)
-        elif not embedded:
+        if not embedded and not system_only and not sensor_only:
             # Header bar for standalone GPU-Z View
             self.header_bar = Adw.HeaderBar()
             self.header_bar.set_title_widget(self.tab_switcher)
@@ -642,11 +835,26 @@ class GpuZView(Gtk.Box):
 
         # Extract GPUs
         self.gpus = self._extract_gpu_list()
+        if sensor_only:
+            summary_view = getattr(self.app, "summary_gpuz_view", None)
+            summary_idx = getattr(summary_view, "selected_gpu_idx", 0)
+            if summary_idx < len(self.gpus):
+                self.selected_gpu_idx = summary_idx
 
         if system_only:
             self.system_page = self._build_system_tab()
-            self.append(self.system_page)
+            self.system_overview = self._build_system_overview(self.system_page)
+            self.append(self.system_overview)
             self.connect("destroy", self._on_destroy)
+            return
+
+        if sensor_only:
+            self.gpu_selector_bar = self._build_gpu_selector_bar()
+            self.append(self.gpu_selector_bar)
+            self.sensors_page = self._build_sensors_tab()
+            self.append(self.sensors_page)
+            self.connect("destroy", self._on_destroy)
+            self._start_sensor_polling()
             return
 
         # Build Tab 1: Graphics Card
@@ -655,13 +863,12 @@ class GpuZView(Gtk.Box):
             self.card_page, "card", "Graphics Card", "video-display-symbolic"
         )
 
-        # Build Tab 2: Sensors
-        self.sensors_page = self._build_sensors_tab()
-        self.view_stack.add_titled_with_icon(
-            self.sensors_page, "sensors", "Sensors", "utilities-system-monitor-symbolic"
-        )
-
         if not embedded:
+            # Keep the full set of tabs in standalone GPU-Z mode.
+            self.sensors_page = self._build_sensors_tab()
+            self.view_stack.add_titled_with_icon(
+                self.sensors_page, "sensors", "Sensors", "utilities-system-monitor-symbolic"
+            )
             self.system_page = self._build_system_tab()
             self.view_stack.add_titled_with_icon(
                 self.system_page, "system", "System", "computer-symbolic"
@@ -671,9 +878,13 @@ class GpuZView(Gtk.Box):
         self.append(self.gpu_selector_bar)
         if self.embedded and self.gpu_capabilities_section is not None:
             self.append(self.gpu_capabilities_section)
-        if switcher_bar is not None:
-            self.append(switcher_bar)
-        self.append(self.view_stack)
+        if self.embedded:
+            self.summary_health_strip = self._build_summary_health_strip()
+            self.append(self.summary_health_strip)
+            self.api_overview = self._build_api_overview()
+            self.append(self.api_overview)
+        else:
+            self.append(self.view_stack)
 
         self.view_stack.connect("notify::visible-child-name", self._on_view_changed)
         self._update_gpu_selector_visibility()
@@ -1163,7 +1374,8 @@ class GpuZView(Gtk.Box):
         child = self.card_content_box.get_first_child()
         while child:
             nxt = child.get_next_sibling()
-            self.card_content_box.remove(child)
+            if child is not getattr(self, "_api_overview_content", None):
+                self.card_content_box.remove(child)
             child = nxt
 
         # Reset live-update label registry for this GPU
@@ -1177,6 +1389,7 @@ class GpuZView(Gtk.Box):
 
         # Pull parsed summary blobs (populated by background worker)
         vk_data   = self.summary_data.get("vulkan",       {})
+        vk_video_data = self.summary_data.get("vulkan_video", {}) or {}
         gl_data   = self.summary_data.get("opengl",       {})
         cl_data   = self.summary_data.get("opencl",       {})
         vdpau_data = self.summary_data.get("vdpau",       {})
@@ -1197,7 +1410,9 @@ class GpuZView(Gtk.Box):
             exts_lower = [e.lower() for e in vk_exts]
             has_mesh = any("mesh_shader" in e for e in exts_lower)
         has_vulkan_video = bool(
-            vk_dev.get("video_decode_profiles") or vk_dev.get("video_encode_profiles")
+            vk_dev.get("video_decode_profiles")
+            or vk_dev.get("video_encode_profiles")
+            or vk_video_data.get("supported")
         )
 
         # Fallback to inspecting vulkaninfo output directly if extensions list wasn't populated
@@ -1237,6 +1452,8 @@ class GpuZView(Gtk.Box):
         has_vdpau        = vdpau_data.get("supported", False)
         has_raytracing   = bool(has_rt)
         has_mesh_shaders = bool(has_mesh)
+        if hasattr(self, "_api_overview_labels"):
+            self._update_api_overview()
 
         # Helper: build a row of 1–5 fields.
         # Each item is (label, value) or (label, value, live_key).
@@ -1307,6 +1524,10 @@ class GpuZView(Gtk.Box):
 
             return sect_box
 
+        def _append_api_section(section_box: Gtk.Widget):
+            if not getattr(self, "embedded", False):
+                self.card_content_box.append(section_box)
+
         def _apply_unsupported_state(section_box: Gtk.Box, supported: bool, label: str = "This feature") -> None:
             """When the feature is not detected, remove any field rows so only
             the header and a single not-detected line are shown, matching Summary viewer."""
@@ -1350,8 +1571,9 @@ class GpuZView(Gtk.Box):
         tech_flow.set_homogeneous(True)
         tech_flow.set_margin_start(6)
         tech_flow.set_margin_end(6)
-        tech_flow.set_margin_top(2)
-        tech_flow.set_margin_bottom(2)
+        compact_summary = getattr(self, "embedded", False)
+        tech_flow.set_margin_top(0 if compact_summary else 2)
+        tech_flow.set_margin_bottom(0 if compact_summary else 2)
 
         techs = [
             ("Vulkan",        has_vulkan),
@@ -1365,8 +1587,7 @@ class GpuZView(Gtk.Box):
         ]
 
         for name, supported in techs:
-            b = self._make_tech_badge(name, supported)
-            tech_flow.append(b)
+            tech_flow.append(self._make_tech_badge(name, supported))
 
         if getattr(self, "embedded", False):
             previous_section = getattr(self, "gpu_capabilities_section", None)
@@ -1381,10 +1602,12 @@ class GpuZView(Gtk.Box):
             self.card_content_box.append(tech_flow)
 
         # ── GPU Hardware Stats ─────────────────────────────────────────
-        hw_frame = _make_section(
-            "GPU Hardware", const.APP_LOGO_PNG,
-            fallback_icon_name="video-display-symbolic",
-        )
+        hw_frame = None
+        if not getattr(self, "embedded", False):
+            hw_frame = _make_section(
+                "GPU Hardware", const.APP_LOGO_PNG,
+                fallback_icon_name="video-display-symbolic",
+            )
 
         dev_id_display = f"{v_id.upper()} / {d_id.upper()}" if v_id or d_id else "—"
         driver_val = gpu.get("driver") or vk_dev.get("driver_name") or "—"
@@ -1447,17 +1670,18 @@ class GpuZView(Gtk.Box):
             gtt_disp = "—"
 
         # GPU Hardware – packed into 3–4 fields per row
-        _add_row(hw_frame, ("Device ID", dev_id_display),
-                            ("Device Type", _clean_device_type(vk_dev.get("device_type", "—"))),
-                            ("Driver", driver_val), ("VBIOS", bios_val))
-        _add_row(hw_frame, ("PCIe Link", bus_interface),
-                            ("VRAM", vram_disp, "hw_vram"), ("GTT Memory", gtt_disp, "hw_gtt"))
-        _add_row(hw_frame, ("GPU Usage", usage_disp, "hw_usage"),
-                            ("GPU Clock", core_clk, "hw_clock"), ("Boost Clock", boost_clk),
-                            ("VRAM Clock", vram_clk_disp, "hw_vram_clock"))
-        _add_row(hw_frame, ("Temperature", temp_disp, "hw_temp"),
-                            ("Power Draw", power_disp, "hw_power"), ("Fan Speed", fan_disp, "hw_fan"))
-        self.card_content_box.append(hw_frame)
+        if hw_frame is not None:
+            _add_row(hw_frame, ("Device ID", dev_id_display),
+                                ("Device Type", _clean_device_type(vk_dev.get("device_type", "—"))),
+                                ("Driver", driver_val), ("VBIOS", bios_val))
+            _add_row(hw_frame, ("PCIe Link", bus_interface),
+                                ("VRAM", vram_disp, "hw_vram"), ("GTT Memory", gtt_disp, "hw_gtt"))
+            _add_row(hw_frame, ("GPU Usage", usage_disp, "hw_usage"),
+                                ("GPU Clock", core_clk, "hw_clock"), ("Boost Clock", boost_clk),
+                                ("VRAM Clock", vram_clk_disp, "hw_vram_clock"))
+            _add_row(hw_frame, ("Temperature", temp_disp, "hw_temp"),
+                                ("Power Draw", power_disp, "hw_power"), ("Fan Speed", fan_disp, "hw_fan"))
+            self.card_content_box.append(hw_frame)
 
         # ── Vulkan ────────────────────────────────────────────────────
         vk_frame = _make_section(
@@ -1488,6 +1712,18 @@ class GpuZView(Gtk.Box):
         vk_rt_str = "Supported" if has_rt else "Not Available"
         vk_mesh_str = "Supported" if has_mesh else "Not Available"
 
+        def _format_video_profile_counts(profile_names, profile_counts, mode):
+            if not profile_names:
+                return None
+            parts = []
+            for profile_name in profile_names:
+                count = profile_counts.get(profile_name, 0)
+                label = f"{profile_name} {mode}"
+                if count > 0:
+                    label = f"{label} - {count}"
+                parts.append(label)
+            return "; ".join(parts)
+
         # Vulkan – 4 fields per row, long UUIDs on their own full-width row
         if has_vulkan:
             _add_row(vk_frame,
@@ -1511,38 +1747,34 @@ class GpuZView(Gtk.Box):
             if vk_drv_uuid and vk_drv_uuid not in ("—", "-"):
                 _add_row(vk_frame, ("Driver UUID", vk_drv_uuid))
 
-            def _format_video_profile_counts(profile_names, profile_counts, mode):
-                if not profile_names:
-                    return None
-                parts = []
-                for profile_name in profile_names:
-                    count = profile_counts.get(profile_name, 0)
-                    label = f"{profile_name} {mode}"
-                    if count > 0:
-                        label = f"{label} - {count}"
-                    parts.append(label)
-                return "; ".join(parts)
-
-            if vk_dev.get("video_decode_profiles"):
-                decode_text = _format_video_profile_counts(
-                    vk_dev["video_decode_profiles"],
-                    vk_dev.get("video_decode_profile_counts", {}),
-                    "Decode"
-                )
-                if decode_text:
-                    _add_row(vk_frame, ("Video Decode Profiles", decode_text))
-
-            if vk_dev.get("video_encode_profiles"):
-                encode_text = _format_video_profile_counts(
-                    vk_dev["video_encode_profiles"],
-                    vk_dev.get("video_encode_profile_counts", {}),
-                    "Encode"
-                )
-                if encode_text:
-                    _add_row(vk_frame, ("Video Encode Profiles", encode_text))
-
         _apply_unsupported_state(vk_frame, has_vulkan, "Vulkan")
-        self.card_content_box.append(vk_frame)
+        _append_api_section(vk_frame)
+
+        # ── Vulkan Video ──────────────────────────────────────────────
+        vk_video_frame = _make_section(
+            "Vulkan Video",
+            const.VULKAN_PNG,
+            fallback_icon_name="video-display-symbolic",
+            nav_actions=[("Open Vulkan →", "page1")] if has_vulkan_video else [],
+        )
+        decode_text = _format_video_profile_counts(
+            vk_dev.get("video_decode_profiles", []),
+            vk_dev.get("video_decode_profile_counts", {}),
+            "Decode",
+        )
+        encode_text = _format_video_profile_counts(
+            vk_dev.get("video_encode_profiles", []),
+            vk_dev.get("video_encode_profile_counts", {}),
+            "Encode",
+        )
+        if decode_text:
+            _add_row(vk_video_frame, ("Video Decode Profiles", decode_text))
+        if encode_text:
+            _add_row(vk_video_frame, ("Video Encode Profiles", encode_text))
+        if has_vulkan_video and not decode_text and not encode_text:
+            _add_row(vk_video_frame, ("Supported", "Yes"))
+        _apply_unsupported_state(vk_video_frame, has_vulkan_video, "Vulkan Video")
+        _append_api_section(vk_video_frame)
 
         # ── OpenGL & EGL ─────────────────────────────────────────────
         gl_frame = _make_section(
@@ -1573,7 +1805,7 @@ class GpuZView(Gtk.Box):
                      ("EGL Version", egl_version), ("EGL Ext.", egl_ext_cnt),
                      ("EGL Configs", fbcfg_cnt))
         _apply_unsupported_state(gl_frame, has_opengl or has_egl, "OpenGL / EGL")
-        self.card_content_box.append(gl_frame)
+        _append_api_section(gl_frame)
 
         # ── OpenCL ────────────────────────────────────────────────────
         cl_frame = _make_section(
@@ -1635,7 +1867,7 @@ class GpuZView(Gtk.Box):
                               "driver_version": "—", "extensions_count": 0}
                 _populate_cl_device(cl_frame, empty_plat, empty_dev, cl_plat_cnt)
         _apply_unsupported_state(cl_frame, has_opencl, "OpenCL")
-        self.card_content_box.append(cl_frame)
+        _append_api_section(cl_frame)
 
         # ── VDPAU ─────────────────────────────────────────────────────
         vdpau_frame = _make_section(
@@ -1652,7 +1884,7 @@ class GpuZView(Gtk.Box):
                      ("Supported", vdpau_supported), ("API Version", vdpau_api),
                      ("Renderer", vdpau_rend))
         _apply_unsupported_state(vdpau_frame, has_vdpau, "VDPAU")
-        self.card_content_box.append(vdpau_frame)
+        _append_api_section(vdpau_frame)
 
     def _make_field_frame(self, label: str, value: str, live_key: str = None, registry: dict = None) -> Gtk.Frame:
         """Create a Classic GTK Frame with the field name embedded in the upper border
@@ -1789,23 +2021,37 @@ class GpuZView(Gtk.Box):
         scroll.set_vexpand(True)
         self.sensors_scroll = scroll
 
-        self.sensor_widgets = {}
-        gpu = self._get_current_gpu()
-        gpu_stats = get_gpu_stats_for_index(gpu.get("card_index", 0)) or gpu.get("stats", {}) or {}
-        net_down, net_up = get_realtime_net_speed()
-        scroll.set_child(
-            _make_gauge_dashboard(
-                gpu_stats,
-                self.sensor_widgets,
-                cpu_usage=get_realtime_cpu_usage(),
-                ram_usage=get_realtime_ram_usage(),
-                cpu_temp=get_realtime_cpu_temp(),
-                swap_usage=get_realtime_swap_usage(),
-                net_down_mbps=net_down,
-                net_up_mbps=net_up,
-            )
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        content.set_margin_start(12)
+        content.set_margin_end(12)
+        content.set_margin_top(10)
+        content.set_margin_bottom(12)
+
+        heading = Gtk.Label(label="Live Sensors")
+        heading.set_xalign(0)
+        heading.add_css_class("gpuz-section-title")
+        content.append(heading)
+
+        self._sensor_health_flow = Gtk.FlowBox()
+        self._sensor_health_flow.set_selection_mode(Gtk.SelectionMode.NONE)
+        self._sensor_health_flow.set_homogeneous(True)
+        self._sensor_health_flow.set_min_children_per_line(1)
+        self._sensor_health_flow.set_max_children_per_line(3)
+        self._sensor_health_flow.set_row_spacing(8)
+        self._sensor_health_flow.set_column_spacing(8)
+        content.append(self._sensor_health_flow)
+
+        self._sensor_health_empty_label = Gtk.Label(
+            label="No live sensor readings are currently available"
         )
+        self._sensor_health_empty_label.add_css_class("dim-label")
+        self._sensor_health_empty_label.set_xalign(0)
+        content.append(self._sensor_health_empty_label)
+        self._sensor_metric_cards = {}
+
+        scroll.set_child(content)
         sensor_page.append(scroll)
+        self._update_sensors()
         return sensor_page
 
     def _on_refresh_interval_selected(self, dropdown, _pspec):
@@ -1844,11 +2090,12 @@ class GpuZView(Gtk.Box):
         if label.get_label() != val:
             label.set_label(val)
 
-    def _update_sensors(self, rebuild_dashboard=False):
+    def _update_sensors(self):
         """Poll telemetry and update values and sparklines."""
         gpu = self._get_current_gpu()
         idx = gpu.get("card_index", 0)
         stats = get_gpu_stats_for_index(idx) or {}
+        self._update_summary_health_metrics(stats)
 
         # System telemetry
         cpu_usage_str = get_realtime_cpu_usage()
@@ -1856,29 +2103,22 @@ class GpuZView(Gtk.Box):
         ram_usage_str = get_realtime_ram_usage()
         swap_usage = get_realtime_swap_usage()
         net_down_mbps, net_up_mbps = get_realtime_net_speed()
-        if rebuild_dashboard and hasattr(self, "sensors_scroll"):
-            self.sensor_widgets = {}
-            dashboard = _make_gauge_dashboard(
-                stats,
-                self.sensor_widgets,
-                cpu_usage=cpu_usage_str,
-                ram_usage=ram_usage_str,
-                cpu_temp=cpu_temp_val,
-                swap_usage=swap_usage,
-                net_down_mbps=net_down_mbps,
-                net_up_mbps=net_up_mbps,
-            )
-            self.sensors_scroll.set_child(dashboard)
-        else:
-            _update_gauge_dict(
-                getattr(self, "sensor_widgets", {}),
-                stats,
-                cpu_usage=cpu_usage_str,
-                ram_usage=ram_usage_str,
-                cpu_temp=cpu_temp_val,
-                swap_usage=swap_usage,
-                net_down_mbps=net_down_mbps,
-                net_up_mbps=net_up_mbps,
+        sensor_metrics = self._get_sensor_metric_readings(
+            stats,
+            cpu_usage_str,
+            cpu_temp_val,
+            ram_usage_str,
+            swap_usage,
+            net_down_mbps,
+            net_up_mbps,
+        )
+        if hasattr(self, "_sensor_health_flow"):
+            self._update_live_metric_cards(
+                self._sensor_health_flow,
+                self._sensor_metric_cards,
+                self._sensor_health_empty_label,
+                sensor_metrics,
+                card_class="gpuz-sensor-metric-card",
             )
 
         # ── Real-time updates for GPU Hardware tab labels ──────────────────
@@ -1979,7 +2219,7 @@ class GpuZView(Gtk.Box):
     # Tab 3: System Information Inspector
     # -----------------------------------------------------------------------
 
-    def _build_system_tab(self) -> Gtk.Widget:
+    def _build_system_tab(self) -> Gtk.ScrolledWindow:
         scroll = Gtk.ScrolledWindow()
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         scroll.set_vexpand(True)
@@ -2186,13 +2426,15 @@ class GpuZView(Gtk.Box):
     # -----------------------------------------------------------------------
 
     def _build_gpu_selector_bar(self) -> Gtk.Widget:
-        bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        bar.add_css_class("gpuz-gpu-selector-bar")
+        bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         bar.set_halign(Gtk.Align.CENTER)
+        compact_summary = self.embedded and not self.sensor_only
+        bar.set_margin_top(8 if compact_summary else 16)
+        bar.set_margin_bottom(2 if compact_summary else 8)
 
         self.gpu_selector_logo = Gtk.Picture()
         self.gpu_selector_logo.set_content_fit(Gtk.ContentFit.CONTAIN)
-        self.gpu_selector_logo.set_size_request(48, 38)
+        self.gpu_selector_logo.set_size_request(38, 38)
         self.gpu_selector_logo.set_can_shrink(True)
         self.gpu_selector_logo.set_valign(Gtk.Align.CENTER)
         bar.append(self.gpu_selector_logo)
@@ -2203,8 +2445,7 @@ class GpuZView(Gtk.Box):
 
         str_list = Gtk.StringList.new(gpu_labels)
         self.gpu_dropdown = Gtk.DropDown.new(str_list, None)
-        self.gpu_dropdown.set_selected(0)
-        self.gpu_dropdown.set_size_request(320, -1)
+        self.gpu_dropdown.set_selected(self.selected_gpu_idx)
         self.gpu_dropdown.connect("notify::selected", self._on_gpu_selected)
 
         self.gpu_dropdown.set_valign(Gtk.Align.CENTER)
@@ -2213,6 +2454,810 @@ class GpuZView(Gtk.Box):
         self._update_gpu_selector_logo()
 
         return bar
+
+    def _build_summary_health_strip(self) -> Gtk.Widget:
+        strip = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        strip.set_margin_start(12)
+        strip.set_margin_end(12)
+        strip.set_margin_top(2)
+        strip.set_margin_bottom(4)
+
+        heading = Gtk.Label(label="GPU Live Statistics")
+        heading.set_xalign(0)
+        heading.add_css_class("gpuz-summary-health-heading")
+        strip.append(heading)
+
+        self._summary_health_flow = Gtk.FlowBox()
+        self._summary_health_flow.set_selection_mode(Gtk.SelectionMode.NONE)
+        self._summary_health_flow.set_homogeneous(True)
+        self._summary_health_flow.set_min_children_per_line(1)
+        self._summary_health_flow.set_max_children_per_line(3)
+        self._summary_health_flow.set_row_spacing(8)
+        self._summary_health_flow.set_column_spacing(8)
+        strip.append(self._summary_health_flow)
+
+        self._summary_health_empty_label = Gtk.Label(
+            label="No live GPU sensors are currently available"
+        )
+        self._summary_health_empty_label.add_css_class("dim-label")
+        self._summary_health_empty_label.set_xalign(0)
+        strip.append(self._summary_health_empty_label)
+
+        gpu = self._get_current_gpu()
+        stats = get_gpu_stats_for_index(gpu.get("card_index", 0)) or gpu.get("stats", {}) or {}
+        self._update_summary_health_metrics(stats)
+        return strip
+
+    def _build_system_overview(
+        self, system_page: Gtk.ScrolledWindow
+    ) -> Gtk.Widget:
+        overview = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        overview.set_margin_start(12)
+        overview.set_margin_end(12)
+        overview.set_margin_top(2)
+        overview.set_margin_bottom(8)
+
+        heading = Gtk.Label(label="System Overview")
+        heading.set_xalign(0)
+        heading.add_css_class("gpuz-system-overview-heading")
+        overview.append(heading)
+        system_page.set_vexpand(True)
+        overview.append(system_page)
+        overview.set_vexpand(True)
+        return overview
+
+    def _build_api_overview(self) -> Gtk.Widget:
+        self._api_overview_labels = {}
+        values = self._get_api_overview_values()
+        overview = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        overview.set_margin_start(6)
+        overview.set_margin_end(6)
+        overview.set_margin_top(4)
+        overview.set_margin_bottom(4)
+
+        group_titles = (
+            ("vulkan", "Vulkan Overview"),
+            ("opengl", "OpenGL / EGL Overview"),
+            ("opencl", "OpenCL Overview"),
+            ("vdpau", "VDPAU Overview"),
+        )
+        for group_key, title in group_titles:
+            section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            group_heading = Gtk.Label(label=title)
+            group_heading.set_xalign(0)
+            group_heading.add_css_class("gpuz-api-overview-group-heading")
+            section.append(group_heading)
+
+            flow = Gtk.FlowBox()
+            flow.set_selection_mode(Gtk.SelectionMode.NONE)
+            flow.set_homogeneous(True)
+            flow.set_min_children_per_line(3)
+            flow.set_max_children_per_line(3)
+            flow.set_row_spacing(8)
+            flow.set_column_spacing(8)
+            self._api_overview_labels[group_key] = {}
+
+            for item in values[group_key]:
+                card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+                card.add_css_class("gpuz-api-overview-card")
+                card.add_css_class(f"gpuz-api-overview-card-{group_key}")
+                card.set_hexpand(True)
+
+                title_label = Gtk.Label(label=item["title"])
+                title_label.set_xalign(0)
+                title_label.add_css_class("gpuz-summary-health-title")
+                value_label = Gtk.Label(label=item["value"])
+                value_label.set_xalign(0)
+                value_label.set_wrap(True)
+                value_label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+                value_label.add_css_class("gpuz-api-overview-value")
+                detail_label = Gtk.Label(label=item["detail"])
+                detail_label.set_xalign(0)
+                detail_label.set_wrap(True)
+                detail_label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+                detail_label.add_css_class("gpuz-api-overview-detail")
+                card.append(title_label)
+                card.append(value_label)
+                card.append(detail_label)
+                flow.append(card)
+                self._api_overview_labels[group_key][item["key"]] = {
+                    "value": value_label,
+                    "detail": detail_label,
+                }
+
+            section.append(flow)
+            overview.append(section)
+
+        self._api_overview_content = overview
+        self.card_content_box.prepend(overview)
+        return self.view_stack
+
+    def _get_api_overview_values(self) -> dict:
+        vk_data = self.summary_data.get("vulkan", {}) or {}
+        video_data = self.summary_data.get("vulkan_video", {}) or {}
+        gl_data = self.summary_data.get("opengl", {}) or {}
+        cl_data = self.summary_data.get("opencl", {}) or {}
+        vdpau_data = self.summary_data.get("vdpau", {}) or {}
+        gpu = self._get_current_gpu()
+        vk_dev = self._get_vulkan_device(
+            gpu.get("vendor_id", ""), gpu.get("device_id", "")
+        ) or {}
+        cl_matches = self._get_all_opencl_devices_for_gpu(gpu)
+        platforms = cl_data.get("platforms", []) or []
+
+        def metric(key, title, value, detail=""):
+            return {
+                "key": key,
+                "title": title,
+                "value": str(value) if value not in (None, "") else "—",
+                "detail": str(detail) if detail not in (None, "") else "",
+            }
+
+        def count_label(value, singular, plural):
+            if not value:
+                return ""
+            return f"{value} {singular if value == 1 else plural}"
+
+        vk_exts = [ext.lower() for ext in (vk_dev.get("extensions") or [])]
+        has_ray_tracing = vk_dev.get("has_ray_tracing")
+        if has_ray_tracing is None:
+            has_ray_tracing = any(
+                "ray_tracing" in ext or "ray_query" in ext or "acceleration_structure" in ext
+                for ext in vk_exts
+            )
+        has_mesh_shader = vk_dev.get("has_mesh_shader")
+        if has_mesh_shader is None:
+            has_mesh_shader = any("mesh_shader" in ext for ext in vk_exts)
+        vk_supported = bool(vk_dev) or bool(vk_data.get("supported"))
+        vk_version = _clean_version(
+            vk_dev.get("api_version") or vk_data.get("instance_version", "")
+        )
+        vk_device_name = (
+            (vk_dev.get("name") or gpu.get("card_name") or gpu.get("name") or "Available")
+            if vk_supported else "Not detected"
+        )
+        vk_device_type = (
+            _clean_device_type(vk_dev.get("device_type", ""))
+            if vk_supported else "Not detected"
+        )
+        vk_driver = vk_dev.get("driver_name") or vk_dev.get("driver_info") or "—"
+        vk_driver_version = _clean_version(vk_dev.get("driver_version", ""))
+        driver_info = (vk_dev.get("driver_info") or "").strip()
+        device_uuid = (vk_dev.get("device_uuid") or "").strip()
+        driver_uuid = (vk_dev.get("driver_uuid") or "").strip()
+        vendor_id = str(vk_dev.get("vendor_id") or gpu.get("vendor_id") or "").strip()
+        device_id = str(vk_dev.get("device_id") or gpu.get("device_id") or "").strip()
+        pipeline_cache_uuid = (vk_dev.get("pipelineCacheUUID") or "").strip()
+        memory_types = vk_dev.get("memory_types_count", 0) or 0
+        memory_heaps = vk_dev.get("memory_heaps_count", 0) or 0
+        queue_families = vk_dev.get("queue_count", 0) or 0
+        device_extensions = vk_dev.get("extensions_count", 0) or 0
+        device_formats = vk_dev.get("formats_count", 0) or 0
+        instance_extensions = vk_data.get("instance_extensions_count", 0) or 0
+        instance_layers = vk_data.get("instance_layers_count", 0) or 0
+
+        decode_profiles = vk_dev.get("video_decode_profiles", []) or []
+        encode_profiles = vk_dev.get("video_encode_profiles", []) or []
+        video_supported = bool(
+            decode_profiles or encode_profiles or video_data.get("profiles")
+            or video_data.get("supported")
+        )
+        video_profile_details = []
+        if decode_profiles:
+            video_profile_details.append(
+                f"Decode Profiles: {', '.join(decode_profiles)}"
+            )
+        if encode_profiles:
+            video_profile_details.append(
+                f"Encode Profiles: {', '.join(encode_profiles)}"
+            )
+
+        gl_version = gl_data.get("version") or ""
+        egl_version = gl_data.get("egl_version") or ""
+        es_version = gl_data.get("es_version") or ""
+        glsl_version = gl_data.get("shading_language_version") or ""
+        gl_extensions_count = gl_data.get("extensions_count", 0) or 0
+        es_extensions_count = gl_data.get("es_extensions_count", 0) or 0
+        egl_extensions_count = gl_data.get("egl_count", 0) or 0
+        egl_config_count = gl_data.get("fbconfig_count", 0) or 0
+        gl_available = bool(gl_version or egl_version or gl_data.get("supported"))
+        def display_value(value):
+            return str(value) if value not in (None, "") else "—"
+
+        def display_count(value):
+            return str(value) if value else "—"
+
+        def record_prefix(index):
+            return f"#{index} " if len(cl_matches) > 1 else ""
+
+        selected_platforms = []
+        seen_platforms = set()
+        for platform, _device in cl_matches:
+            identity = (
+                platform.get("name", ""),
+                platform.get("vendor", ""),
+                platform.get("version", ""),
+            )
+            if identity not in seen_platforms:
+                seen_platforms.add(identity)
+                selected_platforms.append(platform)
+
+        platform_names = [
+            (
+                f"#{idx} {display_value(platform.get('name'))}"
+                if len(selected_platforms) > 1
+                else display_value(platform.get("name"))
+            )
+            for idx, platform in enumerate(selected_platforms, start=1)
+        ]
+        platform_details = []
+        for idx, platform in enumerate(selected_platforms, start=1):
+            prefix = f"#{idx} " if len(selected_platforms) > 1 else ""
+            platform_details.append(
+                f"{prefix}Platform Version: {display_value(platform.get('version'))}\n"
+                f"{prefix}Platform Extensions: "
+                f"{display_count(platform.get('extensions_count', 0))}"
+            )
+
+        device_names = []
+        device_details = []
+        for idx, (_platform, device) in enumerate(cl_matches, start=1):
+            name = display_value(device.get("name"))
+            device_names.append(
+                f"#{idx} {name}" if len(cl_matches) > 1 else name
+            )
+            feature_values = (
+                ("Type", device.get("device_type")),
+                ("Profile", device.get("device_profile")),
+                ("OpenCL C", device.get("opencl_c_version")),
+                ("OpenCL C Features", display_count(
+                    device.get("opencl_c_features_count", 0)
+                )),
+                ("Compute Units", device.get("compute_units")),
+                ("Max Workgroup", device.get("workgroup_size")),
+                ("Max Clock", device.get("max_clock")),
+                ("Unified Memory", device.get("unified_memory")),
+                ("Conformance", device.get("conformance_test")),
+            )
+            features = " · ".join(
+                f"{label}: {display_value(value)}"
+                for label, value in feature_values
+                if value not in (None, "")
+            )
+            prefix = record_prefix(idx)
+            device_details.append(
+                f"{prefix}Device Extensions: "
+                f"{display_count(device.get('extensions_count', 0))}\n"
+                f"{prefix}Device OpenCL Version: {display_value(device.get('version'))}\n"
+                f"{prefix}Features: {features or '—'}"
+            )
+
+        memory_values = [
+            f"{record_prefix(idx)}Global: {display_value(device.get('global_memory'))}"
+            for idx, (_platform, device) in enumerate(cl_matches, start=1)
+        ]
+        memory_details = [
+            f"{record_prefix(idx)}Local: {display_value(device.get('local_memory'))}"
+            for idx, (_platform, device) in enumerate(cl_matches, start=1)
+        ]
+        driver_values = [
+            f"{record_prefix(idx)}{display_value(device.get('driver_version'))}"
+            for idx, (_platform, device) in enumerate(cl_matches, start=1)
+        ]
+        vdpau_version = _clean_version(vdpau_data.get("api_version", ""))
+        vdpau_supported = bool(vdpau_data.get("supported"))
+        vk_version_details = []
+        instance_version = _clean_version(vk_data.get("instance_version", ""))
+        instance_counts = [
+            label for label in (
+                count_label(instance_extensions, "Extension", "Extensions"),
+                count_label(instance_layers, "Layer", "Layers"),
+            )
+            if label
+        ]
+        conformance_version = (vk_dev.get("conformance_version") or "").strip()
+        if conformance_version:
+            vk_version_details.append(f"Conformance {conformance_version}")
+
+        return {
+            "vulkan": [
+                metric(
+                    "version", "API Version",
+                    vk_version if vk_version != "—" else (
+                        "Supported" if vk_supported else "Not detected"
+                    ),
+                    "\n".join(vk_version_details),
+                ),
+                metric(
+                    "device", "Device", vk_device_name,
+                    "\n".join(
+                        value for value in (
+                            vk_device_type if vk_device_type != "Not detected" else "",
+                            f"UUID: {device_uuid}" if device_uuid not in ("", "—", "-") else "",
+                            f"Vendor ID: {vendor_id}" if vendor_id not in ("", "—", "-") else "",
+                            f"Device ID: {device_id}" if device_id not in ("", "—", "-") else "",
+                            (
+                                f"Pipeline Cache UUID: {pipeline_cache_uuid}"
+                                if pipeline_cache_uuid not in ("", "—", "-") else ""
+                            ),
+                        )
+                        if value
+                    ),
+                ),
+                metric(
+                    "instances", "Instances",
+                    instance_version,
+                    " · ".join(instance_counts),
+                ),
+                metric(
+                    "driver", "Driver", vk_driver,
+                    "\n".join(
+                        value for value in (
+                            vk_driver_version if vk_driver_version != "—" else "",
+                            f"UUID: {driver_uuid}" if driver_uuid not in ("", "—", "-") else "",
+                            f"Info: {driver_info}" if driver_info not in ("", "—", "-") else "",
+                        )
+                        if value
+                    ),
+                ),
+                metric(
+                    "memory", "Memory",
+                    f"{memory_types} types · {memory_heaps} heaps"
+                    if memory_types or memory_heaps else "—",
+                ),
+                metric(
+                    "device_extensions_formats", "Device Extensions & Formats",
+                    " · ".join(
+                        label for label in (
+                            count_label(device_extensions, "Extension", "Extensions"),
+                            count_label(device_formats, "Format", "Formats"),
+                        )
+                        if label
+                    ) or "—",
+                ),
+                metric(
+                    "queue_families", "Queue Families",
+                    queue_families if queue_families else "—",
+                ),
+                metric(
+                    "features", "Features",
+                    f"Ray Tracing: {'Supported' if has_ray_tracing else 'Not detected'}",
+                    f"Mesh Shaders: {'Supported' if has_mesh_shader else 'Not detected'}",
+                ),
+                metric(
+                    "video_status", "Vulkan Video",
+                    "Supported" if video_supported else "Not detected",
+                    "\n".join(video_profile_details),
+                ),
+            ],
+            "opengl": [
+                metric(
+                    "opengl_version", "OpenGL Version",
+                    gl_version or ("Supported" if gl_available else "Not detected"),
+                    f"Extensions: {gl_extensions_count or '—'}",
+                ),
+                metric(
+                    "egl_version", "EGL Version",
+                    egl_version or ("Supported" if gl_available else "Not detected"),
+                    "\n".join((
+                        f"Extensions: {egl_extensions_count or '—'}",
+                        f"Configurations: {egl_config_count or '—'}",
+                    )),
+                ),
+                metric(
+                    "es_version", "OpenGL ES Version",
+                    es_version or ("Supported" if gl_available else "Not detected"),
+                    f"Extensions: {es_extensions_count or '—'}",
+                ),
+                metric(
+                    "glsl_version", "GLSL Version",
+                    glsl_version or "—",
+                ),
+                metric("renderer", "Renderer", gl_data.get("renderer", "—")),
+                metric("vendor", "Vendor", gl_data.get("vendor", "—")),
+            ],
+            "opencl": [
+                metric(
+                    "platform", "Platform",
+                    "\n".join(platform_names) or "Not detected",
+                    "\n\n".join(platform_details),
+                ),
+                metric(
+                    "device", "Device",
+                    "\n".join(device_names) or (
+                        "No matching GPU device" if platforms else "Not detected"
+                    ),
+                    "\n\n".join(device_details),
+                ),
+                metric(
+                    "memory", "Memory",
+                    "\n".join(memory_values) or "—",
+                    "\n".join(memory_details),
+                ),
+                metric(
+                    "driver", "Driver",
+                    "\n".join(driver_values) or "—",
+                ),
+            ],
+            "vdpau": [
+                metric(
+                    "status", "Status",
+                    "Supported" if vdpau_supported else "Not detected",
+                ),
+                metric(
+                    "version", "API Version",
+                    vdpau_version if vdpau_supported and vdpau_version != "—"
+                    else ("Supported" if vdpau_supported else "Not detected"),
+                ),
+                metric("renderer", "Renderer", vdpau_data.get("renderer", "—")),
+            ],
+        }
+
+    def _update_api_overview(self):
+        values = self._get_api_overview_values()
+        for group_key, metrics in values.items():
+            for item in metrics:
+                labels = self._api_overview_labels[group_key][item["key"]]
+                labels["value"].set_label(item["value"])
+                labels["detail"].set_label(item["detail"])
+
+    @staticmethod
+    def _get_gpu_sensor_metric_readings(stats: dict) -> dict:
+        metrics = {}
+
+        def add(key, title, value, detail, gauge_type, graph_value=None):
+            metrics[key] = {
+                "title": title,
+                "value": value,
+                "detail": detail,
+                "gauge_type": gauge_type,
+                "graph_value": graph_value,
+            }
+
+        usage = stats.get("usage")
+        if usage is not None and usage >= 0:
+            add("usage", "GPU Load", f"{usage:g} %", "", "usage", min(float(usage), 100))
+
+        temperature = stats.get("temp")
+        if temperature is not None and temperature > 0:
+            add(
+                "temperature",
+                "Temperature",
+                f"{temperature:g} °C",
+                "",
+                "temp",
+                min(float(temperature) / 110 * 100, 100),
+            )
+
+        vram_used = stats.get("mem_used")
+        vram_total = stats.get("mem_total") or 0
+        if vram_used is not None and vram_used >= 0 and (vram_total > 0 or vram_used > 0):
+            vram_detail = f"of {vram_total:,.0f} MB" if vram_total > 0 else "Total unavailable"
+            vram_graph = (
+                min(max(float(vram_used) / vram_total * 100, 0), 100)
+                if vram_total > 0
+                else None
+            )
+            add(
+                "vram_used",
+                "VRAM Used",
+                f"{vram_used:,.0f} MB",
+                vram_detail,
+                "vram",
+                vram_graph,
+            )
+
+        for key, title, current_key, maximum_key, gauge_type in (
+            ("gpu_clock", "GPU Clock", "clock_current", "clock_max", "clock"),
+            ("vram_clock", "VRAM Clock", "vram_clock", "vram_clock_max", "vram_clock"),
+        ):
+            current = stats.get(current_key)
+            maximum = stats.get(maximum_key) or 0
+            if current is not None and current > 0:
+                graph_value = min(float(current) / maximum * 100, 100) if maximum > 0 else None
+                detail = f"of {maximum:g} MHz" if maximum > 0 else ""
+                add(key, title, f"{current:g} MHz", detail, gauge_type, graph_value)
+
+        hotspot = stats.get("temp_hotspot")
+        if hotspot is not None and hotspot > 0:
+            add(
+                "hotspot",
+                "GPU Hotspot",
+                f"{hotspot:g} °C",
+                "",
+                "temp_hotspot",
+                min(float(hotspot) / 120 * 100, 100),
+            )
+
+        memory_busy = stats.get("mem_busy")
+        if memory_busy is not None and memory_busy >= 0:
+            add(
+                "memory_bus",
+                "Memory Bus Load",
+                f"{memory_busy:g} %",
+                "",
+                "mem_busy",
+                min(float(memory_busy), 100),
+            )
+
+        gtt_used = stats.get("gtt_used")
+        gtt_total = stats.get("gtt_total") or 0
+        if gtt_used is not None and gtt_used >= 0 and (gtt_total > 0 or gtt_used > 0):
+            gtt_detail = f"of {gtt_total:,.0f} MB" if gtt_total > 0 else "Total unavailable"
+            gtt_graph = (
+                min(max(float(gtt_used) / gtt_total * 100, 0), 100)
+                if gtt_total > 0
+                else None
+            )
+            add(
+                "gtt_used",
+                "Shared Memory",
+                f"{gtt_used:,.0f} MB",
+                gtt_detail,
+                "gtt",
+                gtt_graph,
+            )
+
+        power = stats.get("power_usage")
+        if power is not None and power >= 0:
+            add(
+                "power",
+                "Power",
+                f"{power:g} W",
+                "",
+                "power",
+                min(float(power) / 300 * 100, 100),
+            )
+
+        fan_speed = stats.get("fan_speed")
+        fan_rpm = stats.get("fan_rpm")
+        if (fan_speed is not None and fan_speed >= 0) or (fan_rpm is not None and fan_rpm > 0):
+            if fan_speed is not None and fan_speed >= 0:
+                fan_value = f"{fan_speed:g} %"
+                fan_graph = min(float(fan_speed), 100)
+            else:
+                fan_value = f"{fan_rpm:g} RPM"
+                fan_graph = None
+            fan_detail = f"{fan_rpm:g} RPM" if fan_rpm is not None and fan_rpm > 0 and fan_graph is not None else ""
+            add("fan", "Fan Speed", fan_value, fan_detail, "fan", fan_graph)
+
+        voltage = stats.get("voltage")
+        if voltage is not None and voltage > 0:
+            add(
+                "voltage",
+                "Voltage",
+                f"{voltage:g} V",
+                "",
+                "voltage",
+                min(float(voltage) / 2 * 100, 100),
+            )
+
+        return metrics
+
+    @staticmethod
+    def _get_summary_metric_readings(stats: dict) -> dict:
+        sensor_metrics = GpuZView._get_gpu_sensor_metric_readings(stats)
+        return {
+            key: sensor_metrics[key]
+            for key in ("usage", "temperature", "vram_used")
+            if key in sensor_metrics
+        }
+
+    @staticmethod
+    def _get_sensor_metric_readings(
+        stats: dict,
+        cpu_usage: str,
+        cpu_temp: int | None,
+        ram_usage: str,
+        swap_usage: str,
+        net_down_mbps: float,
+        net_up_mbps: float,
+    ) -> dict:
+        metrics = GpuZView._get_gpu_sensor_metric_readings(stats)
+
+        def percent_from_text(value):
+            match = re.search(r"([0-9]+(?:\.[0-9]+)?)\s*%", str(value or ""))
+            return float(match.group(1)) if match else None
+
+        cpu_percent = percent_from_text(cpu_usage)
+        if cpu_percent is not None:
+            cpu_detail = str(cpu_usage).split("(", 1)[0].strip()
+            metrics["cpu_usage"] = {
+                "title": "CPU Usage",
+                "value": f"{cpu_percent:g} %",
+                "detail": cpu_detail,
+                "gauge_type": "cpu",
+                "graph_value": min(cpu_percent, 100),
+            }
+
+        if cpu_temp is not None and cpu_temp > 0:
+            metrics["cpu_temperature"] = {
+                "title": "CPU Temperature",
+                "value": f"{cpu_temp:g} °C",
+                "detail": "",
+                "gauge_type": "cpu_temp",
+                "graph_value": min(float(cpu_temp) / 110 * 100, 100),
+            }
+
+        ram_percent = percent_from_text(ram_usage)
+        if ram_percent is not None:
+            ram_capacity = re.search(
+                r"([0-9.]+\s*GB\s*/\s*[0-9.]+\s*GB)", str(ram_usage)
+            )
+            metrics["ram_usage"] = {
+                "title": "RAM Usage",
+                "value": f"{ram_percent:g} %",
+                "detail": ram_capacity.group(1).replace(" ", "") if ram_capacity else "",
+                "gauge_type": "ram",
+                "graph_value": min(ram_percent, 100),
+            }
+
+        swap_percent = percent_from_text(swap_usage)
+        if swap_percent is not None:
+            swap_capacity = re.search(
+                r"([0-9.]+\s*GB\s*/\s*[0-9.]+\s*GB)", str(swap_usage)
+            )
+            metrics["swap_usage"] = {
+                "title": "Swap Usage",
+                "value": f"{swap_percent:g} %",
+                "detail": swap_capacity.group(1).replace(" ", "") if swap_capacity else "",
+                "gauge_type": "swap",
+                "graph_value": min(swap_percent, 100),
+            }
+
+        for key, title, speed, gauge_type in (
+            ("net_down", "Network Download", net_down_mbps, "net_down"),
+            ("net_up", "Network Upload", net_up_mbps, "net_up"),
+        ):
+            if speed is not None and speed >= 0:
+                metrics[key] = {
+                    "title": title,
+                    "value": f"{speed:.1f} Mb/s",
+                    "detail": "",
+                    "gauge_type": gauge_type,
+                    "graph_value": min(float(speed) / 1000 * 100, 100),
+                }
+
+        metric_order = (
+            "usage", "temperature", "vram_used", "gpu_clock", "vram_clock",
+            "hotspot", "memory_bus", "gtt_used", "power", "fan", "voltage",
+            "cpu_usage", "cpu_temperature", "ram_usage", "swap_usage",
+            "net_down", "net_up",
+        )
+        return {key: metrics[key] for key in metric_order if key in metrics}
+
+    def _add_live_metric_card(
+        self, flow, cards, key: str, metric: dict, card_class: str
+    ):
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        card.add_css_class(card_class)
+        card.set_hexpand(True)
+
+        title_label = Gtk.Label(label=metric["title"])
+        title_label.set_xalign(0)
+        title_label.add_css_class("gpuz-summary-health-title")
+        value_label = Gtk.Label(label="—")
+        value_label.set_xalign(0)
+        value_label.add_css_class("gpuz-summary-health-value")
+        detail_label = Gtk.Label(label="")
+        detail_label.set_xalign(0)
+        detail_label.add_css_class("gpuz-summary-health-detail")
+        sparkline = SparklineWidget(width=220, height=28, gauge_type=metric["gauge_type"])
+        sparkline.set_hexpand(True)
+        sparkline.set_margin_top(2)
+        sparkline.set_visible(False)
+
+        card.append(title_label)
+        card.append(value_label)
+        card.append(detail_label)
+        card.append(sparkline)
+
+        metric_order = (
+            "usage", "temperature", "vram_used", "gpu_clock", "vram_clock",
+            "hotspot", "memory_bus", "gtt_used", "power", "fan", "voltage",
+            "cpu_usage", "cpu_temperature", "ram_usage", "swap_usage",
+            "net_down", "net_up",
+        )
+        position = sum(
+            1
+            for existing_key in cards
+            if metric_order.index(existing_key) < metric_order.index(key)
+        )
+        flow.insert(card, position)
+        cards[key] = {
+            "widget": card,
+            "value": value_label,
+            "detail": detail_label,
+            "sparkline": sparkline,
+        }
+
+    @staticmethod
+    def _sensor_metric_tooltip(key: str, metric: dict) -> str:
+        descriptions = {
+            "usage": "GPU workload currently in use.",
+            "temperature": "Current GPU core temperature.",
+            "vram_used": "Dedicated video memory currently in use.",
+            "gpu_clock": "Current GPU core clock frequency.",
+            "vram_clock": "Current video memory clock frequency.",
+            "hotspot": "Peak reported GPU die temperature.",
+            "memory_bus": "Utilization of the GPU memory controller.",
+            "gtt_used": "System memory currently allocated to the GPU.",
+            "power": "Current GPU power draw.",
+            "fan": "Reported GPU fan speed.",
+            "voltage": "Current GPU core voltage.",
+            "cpu_usage": "Current processor utilization.",
+            "cpu_temperature": "Current CPU temperature.",
+            "ram_usage": "System memory currently in use.",
+            "swap_usage": "Swap space currently in use.",
+            "net_down": "Current network download rate.",
+            "net_up": "Current network upload rate.",
+        }
+        reading = metric["value"]
+        if metric["detail"]:
+            reading = f"{reading} ({metric['detail']})"
+        description = descriptions.get(key, f"{metric['title']} live reading.")
+        return f"{description}\nCurrent reading: {reading}"
+
+    def _update_live_metric_cards(
+        self, flow, cards, empty_label, metrics: dict,
+        card_class="gpuz-summary-health-card",
+    ):
+        for key, metric in metrics.items():
+            if key not in cards:
+                self._add_live_metric_card(flow, cards, key, metric, card_class)
+
+            card = cards[key]
+            card["widget"].set_visible(True)
+            if card_class == "gpuz-sensor-metric-card":
+                card["widget"].set_tooltip_text(
+                    self._sensor_metric_tooltip(key, metric)
+                )
+            self._set_live_label(card, "value", metric["value"])
+            self._set_live_label(card, "detail", metric["detail"])
+            graph_value = metric["graph_value"]
+            card["sparkline"].set_visible(graph_value is not None)
+            if graph_value is not None:
+                card["sparkline"].push_value(graph_value)
+
+        for key, card in cards.items():
+            if key not in metrics:
+                card["widget"].set_visible(False)
+
+        empty_label.set_visible(not metrics)
+
+    def _update_summary_health_metrics(self, stats: dict):
+        if not hasattr(self, "_summary_health_flow"):
+            return
+
+        metrics = self._get_summary_metric_readings(stats)
+        self._update_live_metric_cards(
+            self._summary_health_flow,
+            self._summary_metric_cards,
+            self._summary_health_empty_label,
+            metrics,
+        )
+
+    def _reset_summary_metric_cards(self):
+        if not hasattr(self, "_summary_health_flow"):
+            return
+        child = self._summary_health_flow.get_first_child()
+        while child is not None:
+            next_child = child.get_next_sibling()
+            self._summary_health_flow.remove(child)
+            child = next_child
+        self._summary_metric_cards.clear()
+        self._summary_health_empty_label.set_visible(True)
+
+    def _reset_sensor_metric_cards(self):
+        if not hasattr(self, "_sensor_health_flow"):
+            return
+        child = self._sensor_health_flow.get_first_child()
+        while child is not None:
+            next_child = child.get_next_sibling()
+            self._sensor_health_flow.remove(child)
+            child = next_child
+        self._sensor_metric_cards.clear()
+        self._sensor_health_empty_label.set_visible(True)
 
     def update_summary_data(self, data: dict):
         """Update GPU list and refresh UI when fresh summary data arrives."""
@@ -2235,18 +3280,43 @@ class GpuZView(Gtk.Box):
             self.gpu_dropdown.set_selected(self.selected_gpu_idx)
             self._update_gpu_selector_logo()
 
-        self._refresh_graphics_card_content()
-        self._refresh_system_content()
-        self._update_sensors(rebuild_dashboard=True)
+        self._reset_summary_metric_cards()
+        self._reset_sensor_metric_cards()
+        if self.sensor_only:
+            self._update_sensors()
+            return
+        if hasattr(self, "card_content_box"):
+            self._refresh_graphics_card_content()
+        if hasattr(self, "sys_content_box"):
+            self._refresh_system_content()
+        self._update_sensors()
 
     def _on_gpu_selected(self, dropdown, _pspec):
         idx = dropdown.get_selected()
         if 0 <= idx < len(self.gpus):
             self.selected_gpu_idx = idx
             self._update_gpu_selector_logo()
-            self._refresh_graphics_card_content()
-            self._update_sensors(rebuild_dashboard=True)
+            self._reset_summary_metric_cards()
+            self._reset_sensor_metric_cards()
+            if not self.sensor_only:
+                self._refresh_graphics_card_content()
+            self._update_sensors()
+            self._sync_gpu_selection(idx)
             self._scroll_gpu_pages_to_top()
+
+    def _sync_gpu_selection(self, selected_idx: int):
+        for view_name in ("summary_gpuz_view", "sensor_info_view"):
+            other_view = getattr(self.app, view_name, None)
+            if (
+                other_view is None
+                or other_view is self
+                or selected_idx >= len(getattr(other_view, "gpus", []))
+                or getattr(other_view, "selected_gpu_idx", 0) == selected_idx
+            ):
+                continue
+            dropdown = getattr(other_view, "gpu_dropdown", None)
+            if dropdown is not None:
+                dropdown.set_selected(selected_idx)
 
     def _scroll_gpu_pages_to_top(self):
         """Reset GPU-Z page positions when switching GPUs."""
@@ -2283,7 +3353,7 @@ class GpuZView(Gtk.Box):
         def _poll():
             if not self.get_mapped():
                 return True
-            if getattr(self.app, "current_view_mode", "gpuz") != "gpuz":
+            if not self.embedded and getattr(self.app, "current_view_mode", "gpuz") != "gpuz":
                 return True
             self._update_sensors()
             return True

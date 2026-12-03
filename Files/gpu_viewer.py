@@ -381,6 +381,8 @@ else:
                 self.gpuz_view.apply_theme(state)
             if getattr(self, "summary_gpuz_view", None) is not None and hasattr(self.summary_gpuz_view, "apply_theme"):
                 self.summary_gpuz_view.apply_theme(state)
+            if getattr(self, "sensor_info_view", None) is not None and hasattr(self.sensor_info_view, "apply_theme"):
+                self.sensor_info_view.apply_theme(state)
 
             # Update button icon
             if hasattr(self, 'theme_icon'):
@@ -564,6 +566,8 @@ else:
                         self.gpuz_view.set_refresh_interval(ms)
                     if getattr(self, "summary_gpuz_view", None) is not None:
                         self.summary_gpuz_view.set_refresh_interval(ms)
+                    if getattr(self, "sensor_info_view", None) is not None:
+                        self.sensor_info_view.set_refresh_interval(ms)
             self._interval_dropdown.connect("notify::selected", _on_interval_selected)
 
             # Search toggle button
@@ -651,6 +655,8 @@ else:
                 self.summary_gpuz_view.update_summary_data(data)
             if getattr(self, "gpuz_view", None) is not None:
                 self.gpuz_view.update_summary_data(data)
+            if getattr(self, "sensor_info_view", None) is not None:
+                self.sensor_info_view.update_summary_data(data)
             if getattr(self, "system_info_view", None) is not None:
                 self.system_info_view.update_summary_data(data)
 
@@ -947,6 +953,23 @@ else:
 
             _register_summary()
 
+            def _build_system_info():
+                self.system_info_view = GpuZView(
+                    self,
+                    results,
+                    getattr(self, "summary_data", {}),
+                    embedded=True,
+                    system_only=True,
+                )
+                return self.system_info_view
+
+            _register(
+                "system_page",
+                "System",
+                "computer-symbolic",
+                _build_system_info,
+            )
+
             # Register all supported tabs immediately so they appear in the header bar.
             if results.get("vulkan"):
                 _register("page1", "Vulkan", "Vulkan",
@@ -981,17 +1004,22 @@ else:
                 _register("opencl_page", "OpenCL", "OpenCL", _build_opencl)
                 self._tab_preparers["opencl_page"] = _prepare_opencl
 
-            def _build_system_info():
-                self.system_info_view = GpuZView(
+            def _build_sensors_info():
+                self.sensor_info_view = GpuZView(
                     self,
                     results,
                     getattr(self, "summary_data", {}),
                     embedded=True,
-                    system_only=True,
+                    sensor_only=True,
                 )
-                return self.system_info_view
+                return self.sensor_info_view
 
-            _register("system_page", "System", "computer-symbolic", _build_system_info)
+            _register(
+                "sensors_page",
+                "Sensors",
+                "utilities-system-monitor-symbolic",
+                _build_sensors_info,
+            )
 
             if results.get("vdpau"):
                 def _build_vdpau():
