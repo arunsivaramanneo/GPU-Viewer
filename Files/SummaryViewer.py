@@ -2024,16 +2024,6 @@ def _make_action_row(title: str, subtitle: str) -> Gtk.Widget:
     return outer_box
 
 
-def _make_status_badge(text: str, good: bool) -> Gtk.Label:
-    badge = Gtk.Label(label=text)
-    badge.set_valign(Gtk.Align.CENTER)
-    badge.add_css_class("pill" if good else "error")
-    badge.add_css_class("caption")
-    if good:
-        badge.add_css_class("success")
-    return badge
-
-
 def _make_grid_card_content(columns: list[list[tuple[str, str]]], row_widgets_out: dict = None) -> Gtk.Widget:
     grid_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
     grid_box.set_hexpand(True)
@@ -2968,13 +2958,6 @@ def _make_card(title: str, icon_name: str, rows: list,
     title_lbl.set_hexpand(True)
     header.append(title_lbl)
 
-    # Status badge
-    if supported:
-        badge = _make_status_badge("Detected", True)
-    else:
-        badge = _make_status_badge("Not detected", False)
-    header.append(badge)
-
     # Navigation buttons to jump to detail tabs
     if nav_page and supported and app:
         nav_btn = _nav_button("Open →", nav_page, app, gpu_index=gpu_index)
@@ -3295,24 +3278,6 @@ def create_summary_page(app, results: dict) -> Gtk.Widget:
             background-color: rgba(255, 255, 255, 0.05);
         }
 
-        .summary-card .pill {
-            border-radius: 12px;
-            padding: 2px 8px;
-            font-size: 9pt;
-            font-weight: 600;
-        }
-
-        .summary-card .pill.success {
-            background-color: rgba(46, 125, 50, 0.28);
-            color: #81c784;
-            border: 1px solid rgba(129, 199, 132, 0.4);
-        }
-
-        .summary-card .pill.error {
-            background-color: rgba(198, 40, 40, 0.28);
-            color: #e57373;
-            border: 1px solid rgba(229, 115, 115, 0.4);
-        }
         """
     else:
         card_css = """
@@ -3449,24 +3414,6 @@ def create_summary_page(app, results: dict) -> Gtk.Widget:
             background-color: rgba(0, 0, 0, 0.03);
         }
 
-        .summary-card .pill {
-            border-radius: 12px;
-            padding: 2px 8px;
-            font-size: 9pt;
-            font-weight: 600;
-        }
-
-        .summary-card .pill.success {
-            background-color: rgba(34, 197, 94, 0.22);
-            color: #16a34a;
-            border: 1px solid rgba(22, 163, 74, 0.35);
-        }
-
-        .summary-card .pill.error {
-            background-color: rgba(239, 68, 68, 0.2);
-            color: #dc2626;
-            border: 1px solid rgba(220, 38, 38, 0.35);
-        }
         """
     if prefer_dark:
         card_css += """
@@ -3903,24 +3850,27 @@ def create_summary_page(app, results: dict) -> Gtk.Widget:
         if gl_data["supported"] and (gl_data.get("renderer") or gl_data.get("version") or gl_data.get("egl_version")):
             renderer_label = gl_data.get("renderer") or "EGL Device"
 
-            # Column 1: Core OpenGL
+            # Column 1: OpenGL and OpenGL ES versions
             col_core = [
                 ("Renderer", renderer_label),
                 ("Vendor", gl_data.get("vendor", "—")),
                 ("OpenGL Version", gl_data.get("version", "—")),
+            ]
+            if gl_data.get("es_version"):
+                col_core.append(("OpenGL ES Version", gl_data["es_version"]))
+            if gl_data.get("es_extensions_count"):
+                col_core.append(
+                    ("ES Extension Count", str(gl_data["es_extensions_count"]))
+                )
+            col_core.extend([
                 ("GLSL Version", gl_data.get("shading_language_version", "—")),
                 ("Extension Count", str(gl_data.get("extensions_count", "—"))),
-            ]
+            ])
 
-            # Column 2: OpenGL ES & EGL
+            # Column 2: EGL and OpenGL ES shading language
             col_es_egl = []
-            es_version = gl_data.get("es_version", "")
-            if es_version:
-                col_es_egl.append(("OpenGL ES Version", es_version))
-                if gl_data.get("es_shading_language_version"):
-                    col_es_egl.append(("GLSL ES Version", gl_data.get("es_shading_language_version")))
-                if gl_data.get("es_extensions_count"):
-                    col_es_egl.append(("ES Extension Count", str(gl_data.get("es_extensions_count"))))
+            if gl_data.get("es_shading_language_version"):
+                col_es_egl.append(("GLSL ES Version", gl_data.get("es_shading_language_version")))
             
             egl_version = gl_data.get("egl_version", "")
             egl_count = gl_data.get("egl_count", 0)
@@ -3949,7 +3899,7 @@ def create_summary_page(app, results: dict) -> Gtk.Widget:
             gl_columns = [c for c in [col_core, col_es_egl, col_glx] if c]
 
             card = _make_card(
-                "OpenGL / EGL",
+                "OpenGL / OpenGL ES / EGL",
                 _resolve_image_path("Egl_logo.png"),
                 [],
                 nav_page="page2",
@@ -3965,7 +3915,7 @@ def create_summary_page(app, results: dict) -> Gtk.Widget:
             dashboard.add_card(3, "opengl", card)
         else:
             card = _make_card(
-                "OpenGL / EGL",
+                "OpenGL / OpenGL ES / EGL",
                 _resolve_image_path("Egl_logo.png"),
                 [], nav_page=None, app=app, supported=False,
                 card_id="opengl-missing",

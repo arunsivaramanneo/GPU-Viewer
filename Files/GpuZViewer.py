@@ -949,8 +949,6 @@ class GpuZView(Gtk.Box):
 
         self.gpu_selector_bar = self._build_gpu_selector_bar()
         self.append(self.gpu_selector_bar)
-        if self.embedded and self.gpu_capabilities_section is not None:
-            self.append(self.gpu_capabilities_section)
         if self.embedded:
             self.summary_health_strip = self._build_summary_health_strip()
             self.append(self.summary_health_strip)
@@ -1630,45 +1628,34 @@ class GpuZView(Gtk.Box):
             section_box.set_sensitive(False)
             section_box.set_opacity(0.55)
 
-        tech_flow = Gtk.FlowBox()
-        tech_flow.add_css_class("gpuz-api-status-row")
-        tech_flow.set_halign(Gtk.Align.CENTER)
-        tech_flow.set_selection_mode(Gtk.SelectionMode.NONE)
-        tech_flow.set_max_children_per_line(8)
-        tech_flow.set_min_children_per_line(4)
-        tech_flow.set_row_spacing(2)
-        tech_flow.set_column_spacing(4)
-        tech_flow.set_homogeneous(True)
-        tech_flow.set_margin_start(6)
-        tech_flow.set_margin_end(6)
-        compact_summary = getattr(self, "embedded", False)
-        tech_flow.set_margin_top(0 if compact_summary else 2)
-        tech_flow.set_margin_bottom(0 if compact_summary else 2)
+        if not getattr(self, "embedded", False):
+            tech_flow = Gtk.FlowBox()
+            tech_flow.add_css_class("gpuz-api-status-row")
+            tech_flow.set_halign(Gtk.Align.CENTER)
+            tech_flow.set_selection_mode(Gtk.SelectionMode.NONE)
+            tech_flow.set_max_children_per_line(8)
+            tech_flow.set_min_children_per_line(4)
+            tech_flow.set_row_spacing(2)
+            tech_flow.set_column_spacing(4)
+            tech_flow.set_homogeneous(True)
+            tech_flow.set_margin_start(6)
+            tech_flow.set_margin_end(6)
+            tech_flow.set_margin_top(2)
+            tech_flow.set_margin_bottom(2)
 
-        techs = [
-            ("Vulkan",        has_vulkan),
-            ("Vulkan Video",  has_vulkan_video),
-            ("OpenGL",        has_opengl),
-            ("EGL",           has_egl),
-            ("OpenCL",        has_opencl),
-            ("VDPAU",         has_vdpau),
-            ("Ray Tracing",   has_raytracing),
-            ("Mesh Shaders",  has_mesh_shaders),
-        ]
+            techs = [
+                ("Vulkan",        has_vulkan),
+                ("Vulkan Video",  has_vulkan_video),
+                ("OpenGL",        has_opengl),
+                ("EGL",           has_egl),
+                ("OpenCL",        has_opencl),
+                ("VDPAU",         has_vdpau),
+                ("Ray Tracing",   has_raytracing),
+                ("Mesh Shaders",  has_mesh_shaders),
+            ]
 
-        for name, supported in techs:
-            tech_flow.append(self._make_tech_badge(name, supported))
-
-        if getattr(self, "embedded", False):
-            previous_section = getattr(self, "gpu_capabilities_section", None)
-            if previous_section is not None:
-                parent = previous_section.get_parent()
-                if parent is not None:
-                    parent.remove(previous_section)
-            self.gpu_capabilities_section = tech_flow
-            if hasattr(self, "gpu_selector_bar"):
-                self.insert_child_after(tech_flow, self.gpu_selector_bar)
-        else:
+            for name, supported in techs:
+                tech_flow.append(self._make_tech_badge(name, supported))
             self.card_content_box.append(tech_flow)
 
         # ── GPU Hardware Stats ─────────────────────────────────────────
@@ -2545,7 +2532,7 @@ class GpuZView(Gtk.Box):
 
         group_titles = (
             ("vulkan", "Vulkan Overview"),
-            ("opengl", "OpenGL / EGL Overview"),
+            ("opengl", "OpenGL / OpenGL ES / EGL Overview"),
             ("opencl", "OpenCL Overview"),
             ("vdpau", "VDPAU Overview"),
         )
@@ -2885,11 +2872,13 @@ class GpuZView(Gtk.Box):
                     f"Vendor: {gl_data.get('vendor') or '—'}",
                 ),
                 metric(
-                    "opengl_version", "OpenGL Version",
+                    "opengl_version", "OpenGL / OpenGL ES Version",
                     gl_version or ("Supported" if gl_available else "Not detected"),
                     "\n".join((
                         f"GLSL Version: {glsl_version or '—'}",
                         f"Extensions: {gl_extensions_count or '—'}",
+                        f"OpenGL ES Version: {es_version or '—'}",
+                        f"ES Extensions: {es_extensions_count or '—'}",
                     )),
                 ),
                 metric(
@@ -2899,11 +2888,6 @@ class GpuZView(Gtk.Box):
                         f"Extensions: {egl_extensions_count or '—'}",
                         f"Configurations: {egl_config_count or '—'}",
                     )),
-                ),
-                metric(
-                    "es_version", "OpenGL ES Version",
-                    es_version or ("Supported" if gl_available else "Not detected"),
-                    f"Extensions: {es_extensions_count or '—'}",
                 ),
             ],
             "opencl": opencl_metrics,
