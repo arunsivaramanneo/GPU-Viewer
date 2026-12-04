@@ -21,7 +21,7 @@ Provides:
   - Graphics Card Tab: High-density specification sheet (Architecture, BIOS,
     IDs, Bus, Shaders, Memory, Clocks, Computing Checkboxes).
   - Sensors Tab: Real-time telemetry monitoring with sparkline graphs.
-  - System Tab: Machine & OS system information inspector (CPU, RAM, OS, BIOS).
+  - Summary: Machine & OS system cards following the API overview.
   - Bottom Bar: Multi-GPU switcher dropdown.
 """
 
@@ -65,8 +65,7 @@ def get_gpuz_css(is_dark: bool = True) -> str:
 .gpuz-container > stack,
 .gpuz-container scrolledwindow,
 .gpuz-container viewport,
-.gpuz-card-page,
-.gpuz-system-page {
+.gpuz-card-page {
     background-color: #181818;
 }
 
@@ -74,6 +73,50 @@ def get_gpuz_css(is_dark: bool = True) -> str:
     background-image: none;
     background-color: #181818;
     color: #ffffff;
+}
+
+.gpuz-system-overview .summary-card {
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    background-color: #262626;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+.gpuz-system-overview .summary-card-header {
+    background-image: linear-gradient(to bottom, #181818, #111111);
+    background-color: #181818;
+    border-top-left-radius: 11px;
+    border-top-right-radius: 11px;
+    padding: 10px 12px;
+}
+
+.gpuz-system-overview .summary-card-title {
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 13.5pt;
+}
+
+.gpuz-system-overview .summary-card-sep {
+    background-color: #333333;
+    min-height: 1px;
+}
+
+.gpuz-system-overview .summary-card-body {
+    background-color: #262626;
+    border-bottom-left-radius: 11px;
+    border-bottom-right-radius: 11px;
+    padding: 8px 10px 10px;
+}
+
+.gpuz-system-overview .gpuz-system-row-title {
+    color: #ffffff;
+    font-size: 10.5pt;
+    font-weight: 600;
+}
+
+.gpuz-system-overview .gpuz-system-row-value {
+    color: rgba(255, 255, 255, 0.75);
+    font-size: 10.5pt;
 }
 
 .gpuz-header-frame {
@@ -238,16 +281,18 @@ def get_gpuz_css(is_dark: bool = True) -> str:
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.38);
     padding: 8px 10px;
     min-height: 72px;
+    transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
 }
 
 .gpuz-summary-health-card:hover {
     border-color: rgba(212, 60, 80, 0.75);
     background-color: #292929;
+    box-shadow: 0 4px 12px rgba(212, 60, 80, 0.24);
+    transform: scale(1.025);
 }
 
 .gpuz-summary-health-heading,
-.gpuz-api-overview-group-heading,
-.gpuz-system-overview-heading {
+.gpuz-api-overview-group-heading {
     color: #ffffff;
     font-size: 8.5pt;
     font-weight: 800;
@@ -263,13 +308,14 @@ def get_gpuz_css(is_dark: bool = True) -> str:
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.38);
     padding: 8px 10px;
     min-height: 64px;
-    transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+    transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
 }
 
 .gpuz-api-overview-card:hover {
     border-color: rgba(212, 60, 80, 0.75);
     background-color: #292929;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.48);
+    transform: scale(1.025);
 }
 
 .gpuz-api-overview-card-vulkan {
@@ -346,45 +392,42 @@ def get_gpuz_css(is_dark: bool = True) -> str:
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.38);
     padding: 8px 10px;
     min-height: 72px;
+    transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
 }
 
 .gpuz-sensor-metric-card:hover {
     border-color: rgba(212, 60, 80, 0.75);
     background-color: #292929;
+    box-shadow: 0 4px 12px rgba(212, 60, 80, 0.24);
+    transform: scale(1.025);
 }
 
 .gpuz-sensor-metric-card .gpuz-summary-health-value {
     font-size: 16pt;
 }
 
-.gpuz-card-page .gpuz-header-title,
-.gpuz-system-page .gpuz-header-title {
+.gpuz-card-page .gpuz-header-title {
     font-size: 14pt;
 }
 
-.gpuz-card-page .gpuz-section-title,
-.gpuz-system-page .gpuz-section-title {
+.gpuz-card-page .gpuz-section-title {
     font-size: 9pt;
 }
 
-.gpuz-card-page .gpuz-frame-label,
-.gpuz-system-page .gpuz-frame-label {
+.gpuz-card-page .gpuz-frame-label {
     font-size: 8.5pt;
 }
 
-.gpuz-card-page .gpuz-frame-value,
-.gpuz-system-page .gpuz-frame-value {
+.gpuz-card-page .gpuz-frame-value {
     font-size: 10.5pt;
 }
 
-.gpuz-card-page .gpuz-frame-content,
-.gpuz-system-page .gpuz-frame-content {
+.gpuz-card-page .gpuz-frame-content {
     min-height: 24px;
     padding: 3px 7px 4px;
 }
 
-.gpuz-card-page .gpuz-api-checkbox,
-.gpuz-system-page .gpuz-api-checkbox {
+.gpuz-card-page .gpuz-api-checkbox {
     font-size: 9.5pt;
     min-height: 25px;
 }
@@ -400,8 +443,7 @@ def get_gpuz_css(is_dark: bool = True) -> str:
 .gpuz-container > stack,
 .gpuz-container scrolledwindow,
 .gpuz-container viewport,
-.gpuz-card-page,
-.gpuz-system-page {
+.gpuz-card-page {
     background-color: #F8F8F8;
 }
 
@@ -409,6 +451,50 @@ def get_gpuz_css(is_dark: bool = True) -> str:
     background-image: none;
     background-color: #2B2B2B;
     color: #F8F8F8;
+}
+
+.gpuz-system-overview .summary-card {
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    border-radius: 12px;
+    background-color: #f8fafc;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.gpuz-system-overview .summary-card-header {
+    background-image: linear-gradient(to bottom, #1e2430, #161b24);
+    background-color: #1e2430;
+    border-top-left-radius: 11px;
+    border-top-right-radius: 11px;
+    padding: 10px 12px;
+}
+
+.gpuz-system-overview .summary-card-title {
+    color: #f8fafc;
+    font-weight: 700;
+    font-size: 13.5pt;
+}
+
+.gpuz-system-overview .summary-card-sep {
+    background-color: rgba(0, 0, 0, 0.08);
+    min-height: 1px;
+}
+
+.gpuz-system-overview .summary-card-body {
+    background-color: #f8fafc;
+    border-bottom-left-radius: 11px;
+    border-bottom-right-radius: 11px;
+    padding: 8px 10px 10px;
+}
+
+.gpuz-system-overview .gpuz-system-row-title {
+    color: #475569;
+    font-size: 10.5pt;
+    font-weight: 600;
+}
+
+.gpuz-system-overview .gpuz-system-row-value {
+    color: #0f172a;
+    font-size: 10.5pt;
 }
 
 .gpuz-header-frame {
@@ -459,16 +545,18 @@ def get_gpuz_css(is_dark: bool = True) -> str:
     box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
     padding: 8px 10px;
     min-height: 72px;
+    transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
 }
 
 .gpuz-summary-health-card:hover {
     border-color: rgba(212, 60, 80, 0.65);
     background-color: #fffafa;
+    box-shadow: 0 4px 12px rgba(212, 60, 80, 0.18);
+    transform: scale(1.025);
 }
 
 .gpuz-summary-health-heading,
-.gpuz-api-overview-group-heading,
-.gpuz-system-overview-heading {
+.gpuz-api-overview-group-heading {
     color: rgba(0, 0, 0, 0.87);
     font-size: 8.5pt;
     font-weight: 800;
@@ -484,13 +572,14 @@ def get_gpuz_css(is_dark: bool = True) -> str:
     box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
     padding: 8px 10px;
     min-height: 64px;
-    transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+    transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
 }
 
 .gpuz-api-overview-card:hover {
     border-color: rgba(212, 60, 80, 0.65);
     background-color: #fffafa;
     box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+    transform: scale(1.025);
 }
 
 .gpuz-api-overview-card-vulkan {
@@ -567,11 +656,14 @@ def get_gpuz_css(is_dark: bool = True) -> str:
     box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
     padding: 8px 10px;
     min-height: 72px;
+    transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
 }
 
 .gpuz-sensor-metric-card:hover {
     border-color: rgba(212, 60, 80, 0.65);
     background-color: #fffafa;
+    box-shadow: 0 4px 12px rgba(212, 60, 80, 0.18);
+    transform: scale(1.025);
 }
 
 .gpuz-sensor-metric-card .gpuz-summary-health-value {
@@ -696,34 +788,28 @@ def get_gpuz_css(is_dark: bool = True) -> str:
     min-height: 14px;
 }
 
-.gpuz-card-page .gpuz-header-title,
-.gpuz-system-page .gpuz-header-title {
+.gpuz-card-page .gpuz-header-title {
     font-size: 14pt;
 }
 
-.gpuz-card-page .gpuz-section-title,
-.gpuz-system-page .gpuz-section-title {
+.gpuz-card-page .gpuz-section-title {
     font-size: 9pt;
 }
 
-.gpuz-card-page .gpuz-frame-label,
-.gpuz-system-page .gpuz-frame-label {
+.gpuz-card-page .gpuz-frame-label {
     font-size: 8.5pt;
 }
 
-.gpuz-card-page .gpuz-frame-value,
-.gpuz-system-page .gpuz-frame-value {
+.gpuz-card-page .gpuz-frame-value {
     font-size: 10.5pt;
 }
 
-.gpuz-card-page .gpuz-frame-content,
-.gpuz-system-page .gpuz-frame-content {
+.gpuz-card-page .gpuz-frame-content {
     min-height: 24px;
     padding: 3px 7px 4px;
 }
 
-.gpuz-card-page .gpuz-api-checkbox,
-.gpuz-system-page .gpuz-api-checkbox {
+.gpuz-card-page .gpuz-api-checkbox {
     font-size: 9.5pt;
     min-height: 25px;
 }
@@ -760,7 +846,7 @@ def _clean_version(ver_str: str) -> str:
 class GpuZView(Gtk.Box):
     """
     Main GPU-Z Style container widget.
-    Integrates Graphics Card, Sensors, and Advanced tabs with a GPU switcher bottom bar.
+    Integrates Graphics Card and Sensors tabs with a GPU switcher bottom bar.
     """
 
     def __init__(
@@ -769,7 +855,6 @@ class GpuZView(Gtk.Box):
         results: dict,
         summary_data: dict = None,
         embedded: bool = False,
-        system_only: bool = False,
         sensor_only: bool = False,
     ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=0)
@@ -777,7 +862,6 @@ class GpuZView(Gtk.Box):
         self.results = results or {}
         self.summary_data = summary_data or {}
         self.embedded = embedded
-        self.system_only = system_only
         self.sensor_only = sensor_only
         self.selected_gpu_idx = 0
         self.sensor_timer_id = 0
@@ -802,7 +886,7 @@ class GpuZView(Gtk.Box):
         self.tab_switcher.set_stack(self.view_stack)
         self.tab_switcher.set_policy(Adw.ViewSwitcherPolicy.WIDE)
 
-        if not embedded and not system_only and not sensor_only:
+        if not embedded and not sensor_only:
             # Header bar for standalone GPU-Z View
             self.header_bar = Adw.HeaderBar()
             self.header_bar.set_title_widget(self.tab_switcher)
@@ -841,13 +925,6 @@ class GpuZView(Gtk.Box):
             if summary_idx < len(self.gpus):
                 self.selected_gpu_idx = summary_idx
 
-        if system_only:
-            self.system_page = self._build_system_tab()
-            self.system_overview = self._build_system_overview(self.system_page)
-            self.append(self.system_overview)
-            self.connect("destroy", self._on_destroy)
-            return
-
         if sensor_only:
             self.gpu_selector_bar = self._build_gpu_selector_bar()
             self.append(self.gpu_selector_bar)
@@ -864,14 +941,10 @@ class GpuZView(Gtk.Box):
         )
 
         if not embedded:
-            # Keep the full set of tabs in standalone GPU-Z mode.
+            # Keep the graphics and sensor tabs in standalone GPU-Z mode.
             self.sensors_page = self._build_sensors_tab()
             self.view_stack.add_titled_with_icon(
                 self.sensors_page, "sensors", "Sensors", "utilities-system-monitor-symbolic"
-            )
-            self.system_page = self._build_system_tab()
-            self.view_stack.add_titled_with_icon(
-                self.system_page, "system", "System", "computer-symbolic"
             )
 
         self.gpu_selector_bar = self._build_gpu_selector_bar()
@@ -885,9 +958,6 @@ class GpuZView(Gtk.Box):
             self.append(self.api_overview)
         else:
             self.append(self.view_stack)
-
-        self.view_stack.connect("notify::visible-child-name", self._on_view_changed)
-        self._update_gpu_selector_visibility()
 
         # Connect cleanup on destroy
         self.connect("destroy", self._on_destroy)
@@ -1292,8 +1362,8 @@ class GpuZView(Gtk.Box):
                 return p
         return os.path.join(base_dir, "Images", filename)
 
-    def _load_header_logo_pixbuf(self, path: str) -> GdkPixbuf.Pixbuf:
-        return GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 38, 38, True)
+    def _load_header_logo_pixbuf(self, path: str, size: int = 38) -> GdkPixbuf.Pixbuf:
+        return GdkPixbuf.Pixbuf.new_from_file_at_scale(path, size, size, True)
 
     def _get_distro_logo_path(self, os_str: str) -> str:
         """Return the official Linux distribution logo image path based on OS name."""
@@ -2199,6 +2269,9 @@ class GpuZView(Gtk.Box):
             if "sys_ram_usage" in sys_live:
                 val = ram_usage_str if ram_usage_str else "—"
                 self._set_live_label(sys_live, "sys_ram_usage", val)
+            if "sys_swap_usage" in sys_live:
+                val = swap_usage if swap_usage else "—"
+                self._set_live_label(sys_live, "sys_swap_usage", val)
             if "sys_uptime" in sys_live:
                 try:
                     with open("/proc/uptime", "r") as f:
@@ -2216,33 +2289,17 @@ class GpuZView(Gtk.Box):
                     pass
 
     # -----------------------------------------------------------------------
-    # Tab 3: System Information Inspector
+    # System Overview Cards
     # -----------------------------------------------------------------------
 
-    def _build_system_tab(self) -> Gtk.ScrolledWindow:
-        scroll = Gtk.ScrolledWindow()
-        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        scroll.set_vexpand(True)
-        self.system_scroll = scroll
-
-        self.sys_content_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
-        self.sys_content_box.add_css_class("gpuz-system-page")
-        self.sys_content_box.set_margin_start(8)
-        self.sys_content_box.set_margin_end(8)
-        self.sys_content_box.set_margin_top(6)
-        self.sys_content_box.set_margin_bottom(8)
-
-        self._refresh_system_content()
-        scroll.set_child(self.sys_content_box)
-        return scroll
-
-    def _refresh_system_content(self):
-        """Build the System Information page with hardware, OS, and processor details."""
-        child = self.sys_content_box.get_first_child()
-        while child:
-            nxt = child.get_next_sibling()
-            self.sys_content_box.remove(child)
-            child = nxt
+    def _refresh_system_overview_cards(self):
+        """Refresh the System cards at the end of the Summary overview."""
+        flow = self._system_overview_flow
+        child = flow.get_first_child()
+        while child is not None:
+            next_child = child.get_next_sibling()
+            flow.remove(child)
+            child = next_child
 
         if not hasattr(self, "_sys_live_labels"):
             self._sys_live_labels = {}
@@ -2251,175 +2308,163 @@ class GpuZView(Gtk.Box):
 
         sys_data = self.summary_data.get("system", {}) or {}
 
-        # Helpers
-        def _make_section(title, icon_name=None) -> Gtk.Box:
-            sect_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-            sect_box.add_css_class("gpuz-section-box")
-
-            hdr_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-            hdr_box.add_css_class("gpuz-section-header")
-
-            if icon_name:
-                icon = Gtk.Image.new_from_icon_name(icon_name)
-                icon.set_pixel_size(14)
-                hdr_box.append(icon)
-
-            hdr = Gtk.Label(label=title)
-            hdr.add_css_class("gpuz-section-title")
-            hdr.set_halign(Gtk.Align.START)
-            hdr_box.append(hdr)
-            sect_box.append(hdr_box)
-
-            sep = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
-            sep.add_css_class("gpuz-section-sep")
-            sect_box.append(sep)
-
-            return sect_box
-
-        def _add_dual_row(parent, l1, v1, l2="", v2="", live_key1=None, live_key2=None):
-            row_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
-            row_box.set_hexpand(True)
-            row_box.set_margin_start(6)
-            row_box.set_margin_end(6)
-            row_box.append(self._make_field_frame(l1, v1, live_key=live_key1, registry=self._sys_live_labels))
-            if l2 or v2:
-                row_box.append(self._make_field_frame(l2, v2, live_key=live_key2, registry=self._sys_live_labels))
-            parent.append(row_box)
-
-        def _add_single_row(parent, label, value, live_key=None):
-            row_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
-            row_box.set_hexpand(True)
-            row_box.set_margin_start(6)
-            row_box.set_margin_end(6)
-            cell = self._make_field_frame(label, value, live_key=live_key, registry=self._sys_live_labels)
-            cell.set_hexpand(True)
-            row_box.append(cell)
-            parent.append(row_box)
-
-        # Flexible multi-column row helper (up to 5 cols).
-        # Each item: (label, value) or (label, value, live_key).
-        def _add_row(parent, *items):
-            row_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
-            row_box.set_hexpand(True)
-            row_box.set_margin_start(6)
-            row_box.set_margin_end(6)
-            for item in items:
-                lbl_text = item[0]
-                val_text = item[1]
-                lk = item[2] if len(item) > 2 else None
-                row_box.append(self._make_field_frame(lbl_text, val_text, live_key=lk,
-                                                      registry=self._sys_live_labels))
-            parent.append(row_box)
-
-        # ── Header: OS / System Summary Frame with Distro Logo ─────────
-        header_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        header_box.add_css_class("gpuz-header-frame")
-
         os_str = sys_data.get("os", "")
         distro_logo_path = self._get_distro_logo_path(os_str)
-        logo_loaded = False
-        if distro_logo_path and os.path.exists(distro_logo_path):
-            try:
-                pixbuf = self._load_header_logo_pixbuf(distro_logo_path)
-                logo_img = Gtk.Picture.new_for_pixbuf(pixbuf)
-                logo_img.set_size_request(38, 38)
-                logo_img.set_valign(Gtk.Align.CENTER)
-                header_box.append(logo_img)
-                logo_loaded = True
-            except Exception:
-                pass
 
-        if not logo_loaded:
-            sys_icon = Gtk.Image.new_from_icon_name("computer-symbolic")
-            sys_icon.set_pixel_size(44)
-            sys_icon.set_valign(Gtk.Align.CENTER)
-            header_box.append(sys_icon)
+        def _make_system_card(title, icon_name, fields, use_distro_logo=False):
+            card = Gtk.Frame()
+            card.add_css_class("summary-card")
+            card.add_css_class("summary-hero-card")
+            card.set_hexpand(True)
 
-        title_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        title_box.set_valign(Gtk.Align.CENTER)
-        sys_title = os_str if os_str else "Linux System"
-        title_lbl = Gtk.Label(label=sys_title)
-        title_lbl.add_css_class("gpuz-header-title")
-        title_lbl.set_halign(Gtk.Align.START)
-        title_lbl.set_wrap(True)
-        title_lbl.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
-        if hasattr(Gtk, "NaturalWrapMode") and hasattr(title_lbl, "set_natural_wrap_mode"):
-            title_lbl.set_natural_wrap_mode(Gtk.NaturalWrapMode.NONE)
-        title_box.append(title_lbl)
+            card_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+            card.set_child(card_box)
 
-        host_model = sys_data.get("hardware_model") or sys_data.get("hostname") or "System Information"
-        kernel_ver = sys_data.get("kernel")
-        sub_text = f"{host_model} • Linux {kernel_ver}" if kernel_ver else host_model
-        host_lbl = Gtk.Label(label=sub_text)
-        host_lbl.add_css_class("dim-label")
-        host_lbl.set_halign(Gtk.Align.START)
-        title_box.append(host_lbl)
+            header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            header.add_css_class("summary-card-header")
 
-        header_box.append(title_box)
-        self.sys_content_box.append(header_box)
+            icon = None
+            if use_distro_logo and distro_logo_path and os.path.exists(distro_logo_path):
+                try:
+                    pixbuf = self._load_header_logo_pixbuf(distro_logo_path, 20)
+                    icon = Gtk.Picture.new_for_pixbuf(pixbuf)
+                    icon.set_size_request(20, 20)
+                    icon.set_valign(Gtk.Align.CENTER)
+                except (GLib.Error, OSError):
+                    icon = None
+            if icon is None:
+                icon = Gtk.Image.new_from_icon_name(icon_name)
+                icon.set_pixel_size(20)
+                icon.set_valign(Gtk.Align.CENTER)
+            header.append(icon)
 
-        # ── Section 1: Operating System & Session ───────────────────────
-        os_frame = _make_section("Operating System", "computer-symbolic")
-        _add_row(os_frame,
-                 ("OS Name", sys_data.get("os", "—")), ("Kernel", sys_data.get("kernel", "—")),
-                 ("Desktop", sys_data.get("desktop", "—")), ("Windowing", sys_data.get("windowing", "—")))
-        _add_row(os_frame,
-                 ("Hostname", sys_data.get("hostname", "—")),
-                 ("Uptime", sys_data.get("uptime", "—"), "sys_uptime"))
-        self.sys_content_box.append(os_frame)
+            title_label = Gtk.Label(label=title)
+            title_label.add_css_class("summary-card-title")
+            title_label.set_halign(Gtk.Align.START)
+            title_label.set_hexpand(True)
+            title_label.set_wrap(True)
+            header.append(title_label)
+            card_box.append(header)
 
-        # ── Section 2: Motherboard & BIOS ──────────────────────────────
-        hw_frame = _make_section("Motherboard & BIOS", "preferences-desktop-display-symbolic")
-        hw_model = sys_data.get("hardware_model", "—")
-        bios_ver = sys_data.get("bios_version", "—")
-        bios_date = sys_data.get("bios_date", "—")
-        if hw_model and hw_model != "—":
-            _add_row(hw_frame, ("Hardware Model", hw_model), ("BIOS Version", bios_ver), ("BIOS Date", bios_date))
-        else:
-            _add_row(hw_frame, ("BIOS Version", bios_ver), ("BIOS Date", bios_date))
-        self.sys_content_box.append(hw_frame)
+            separator = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
+            separator.add_css_class("summary-card-sep")
+            card_box.append(separator)
 
-        # ── Section 3: Processor (CPU) ──────────────────────────────────
-        cpu_frame = _make_section("Processor (CPU)", "cpu-symbolic")
+            body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            body.add_css_class("summary-card-body")
+            card_box.append(body)
+
+            for field in fields:
+                label_text, value = field[:2]
+                live_key = field[2] if len(field) > 2 else None
+                clean_value = (
+                    str(value).strip()
+                    if value is not None and str(value).strip()
+                    else "—"
+                )
+                if clean_value in ("—", "-", "N/A") and not live_key:
+                    continue
+
+                row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+                row.set_margin_top(3)
+                row.set_margin_bottom(3)
+
+                label = Gtk.Label(label=label_text)
+                label.add_css_class("gpuz-system-row-title")
+                label.set_halign(Gtk.Align.START)
+                label.set_wrap(True)
+                row.append(label)
+
+                value_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+                connector = Gtk.Label(label="└─")
+                connector.add_css_class("dim-label")
+                connector.set_halign(Gtk.Align.START)
+                value_row.append(connector)
+
+                value_label = Gtk.Label(label=clean_value)
+                value_label.add_css_class("gpuz-system-row-value")
+                value_label.set_halign(Gtk.Align.START)
+                value_label.set_xalign(0)
+                value_label.set_hexpand(True)
+                value_label.set_wrap(True)
+                value_label.set_selectable(True)
+                value_label.set_tooltip_text(clean_value)
+                value_row.append(value_label)
+                row.append(value_row)
+                body.append(row)
+
+                if live_key:
+                    self._sys_live_labels[live_key] = value_label
+
+            flow.append(card)
+
+        def _combine_optional_values(first, second):
+            values = [
+                str(value).strip()
+                for value in (first, second)
+                if value is not None and str(value).strip() not in ("", "—", "-", "N/A")
+            ]
+            if len(values) == 2:
+                return f"{values[0]} ({values[1]})"
+            return values[0] if values else "—"
+
+        hardware_model = sys_data.get("hardware_model", "—")
+        bios_info = _combine_optional_values(
+            sys_data.get("bios_version"), sys_data.get("bios_date")
+        )
+        desktop_session = _combine_optional_values(
+            sys_data.get("desktop"), sys_data.get("windowing")
+        )
+
+        _make_system_card(
+            "System & Firmware",
+            "computer-symbolic",
+            [
+                ("Operating System", os_str),
+                ("Kernel", sys_data.get("kernel", "—")),
+                ("Desktop / Session", desktop_session),
+                ("Hostname", sys_data.get("hostname", "—")),
+                ("Uptime", sys_data.get("uptime", "—"), "sys_uptime"),
+                ("Hardware Model", hardware_model),
+                ("BIOS Info", bios_info),
+            ],
+            use_distro_logo=True,
+        )
+
         cpu_name = sys_data.get("cpu", "—")
-        _add_row(cpu_frame, ("Processor", cpu_name))
         cpu_u = get_realtime_cpu_usage()
         cpu_t = get_realtime_cpu_temp()
         cpu_t_disp = f"{cpu_t} °C" if cpu_t and cpu_t > 0 else "—"
         cpu_cache = sys_data.get("cpu_cache", "—")
         cpu_boost = sys_data.get("cpu_boost", "—")
         cpu_virt = sys_data.get("virtualization", "—")
-
-        _add_row(
-            cpu_frame,
-            ("Architecture", sys_data.get("architecture", "—")),
-            ("Cores / Threads", sys_data.get("cpu_cores_threads", "—")),
-        )
-        if (cpu_boost and cpu_boost != "—") or (cpu_virt and cpu_virt != "—"):
-            _add_row(
-                cpu_frame,
+        _make_system_card(
+            "Processor",
+            "cpu-symbolic",
+            [
+                ("Processor", cpu_name),
+                ("Architecture", sys_data.get("architecture", "—")),
+                ("Cores / Threads", sys_data.get("cpu_cores_threads", "—")),
                 ("Frequency Boost", cpu_boost),
                 ("Virtualization", cpu_virt),
-            )
-        _add_row(
-            cpu_frame,
-            ("CPU Load", cpu_u, "sys_cpu_usage"),
-            ("CPU Temperature", cpu_t_disp, "sys_cpu_temp"),
+                ("CPU Cache", cpu_cache),
+                ("CPU Load", cpu_u, "sys_cpu_usage"),
+                ("CPU Temperature", cpu_t_disp, "sys_cpu_temp"),
+            ],
         )
-        if cpu_cache and cpu_cache != "—":
-            _add_row(cpu_frame, ("CPU Cache", cpu_cache))
-        self.sys_content_box.append(cpu_frame)
 
-        # ── Section 4: Memory & Storage ────────────────────────────────
-        mem_frame = _make_section("Memory & Storage", "drive-harddisk-symbolic")
-        ram_tot = sys_data.get("ram", "—")
-        ram_u = get_realtime_ram_usage()
-        disk_cap = sys_data.get("disk_capacity", "—")
-        mem_items = [("Total RAM", ram_tot), ("RAM Usage", ram_u, "sys_ram_usage")]
-        if disk_cap and disk_cap != "—":
-            mem_items.append(("Storage", disk_cap))
-        _add_row(mem_frame, *mem_items)
-        self.sys_content_box.append(mem_frame)
+        _make_system_card(
+            "Memory & Storage",
+            "drive-harddisk-symbolic",
+            [
+                ("Total RAM", sys_data.get("ram", "—")),
+                ("RAM Usage", get_realtime_ram_usage(), "sys_ram_usage"),
+                ("Swap Usage", get_realtime_swap_usage(), "sys_swap_usage"),
+                ("Disk Capacity", sys_data.get("disk_capacity", "—")),
+                ("Hard Drives", sys_data.get("hard_drives", "—")),
+                ("Display", sys_data.get("display", "—")),
+            ],
+        )
 
     # -----------------------------------------------------------------------
     # GPU Selector
@@ -2488,26 +2533,9 @@ class GpuZView(Gtk.Box):
         self._update_summary_health_metrics(stats)
         return strip
 
-    def _build_system_overview(
-        self, system_page: Gtk.ScrolledWindow
-    ) -> Gtk.Widget:
-        overview = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        overview.set_margin_start(12)
-        overview.set_margin_end(12)
-        overview.set_margin_top(2)
-        overview.set_margin_bottom(8)
-
-        heading = Gtk.Label(label="System Overview")
-        heading.set_xalign(0)
-        heading.add_css_class("gpuz-system-overview-heading")
-        overview.append(heading)
-        system_page.set_vexpand(True)
-        overview.append(system_page)
-        overview.set_vexpand(True)
-        return overview
-
     def _build_api_overview(self) -> Gtk.Widget:
         self._api_overview_labels = {}
+        self._api_overview_flows = {}
         values = self._get_api_overview_values()
         overview = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         overview.set_margin_start(6)
@@ -2536,41 +2564,66 @@ class GpuZView(Gtk.Box):
             flow.set_row_spacing(8)
             flow.set_column_spacing(8)
             self._api_overview_labels[group_key] = {}
+            self._api_overview_flows[group_key] = flow
 
             for item in values[group_key]:
-                card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-                card.add_css_class("gpuz-api-overview-card")
-                card.add_css_class(f"gpuz-api-overview-card-{group_key}")
-                card.set_hexpand(True)
-
-                title_label = Gtk.Label(label=item["title"])
-                title_label.set_xalign(0)
-                title_label.add_css_class("gpuz-summary-health-title")
-                value_label = Gtk.Label(label=item["value"])
-                value_label.set_xalign(0)
-                value_label.set_wrap(True)
-                value_label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
-                value_label.add_css_class("gpuz-api-overview-value")
-                detail_label = Gtk.Label(label=item["detail"])
-                detail_label.set_xalign(0)
-                detail_label.set_wrap(True)
-                detail_label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
-                detail_label.add_css_class("gpuz-api-overview-detail")
-                card.append(title_label)
-                card.append(value_label)
-                card.append(detail_label)
-                flow.append(card)
-                self._api_overview_labels[group_key][item["key"]] = {
-                    "value": value_label,
-                    "detail": detail_label,
-                }
+                flow.append(self._create_api_overview_card(group_key, item))
 
             section.append(flow)
             overview.append(section)
 
+        system_section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        system_section.add_css_class("gpuz-system-overview")
+        system_heading = Gtk.Label(label="System Overview")
+        system_heading.set_xalign(0)
+        system_heading.add_css_class("gpuz-api-overview-group-heading")
+        system_section.append(system_heading)
+
+        self._system_overview_flow = Gtk.FlowBox()
+        self._system_overview_flow.set_selection_mode(Gtk.SelectionMode.NONE)
+        self._system_overview_flow.set_homogeneous(True)
+        self._system_overview_flow.set_min_children_per_line(3)
+        self._system_overview_flow.set_max_children_per_line(3)
+        self._system_overview_flow.set_row_spacing(8)
+        self._system_overview_flow.set_column_spacing(8)
+        self._system_overview_flow.set_hexpand(True)
+        system_section.append(self._system_overview_flow)
+        overview.append(system_section)
+        self._refresh_system_overview_cards()
+
         self._api_overview_content = overview
         self.card_content_box.prepend(overview)
         return self.view_stack
+
+    def _create_api_overview_card(
+        self, group_key: str, item: dict
+    ) -> Gtk.Widget:
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        card.add_css_class("gpuz-api-overview-card")
+        card.add_css_class(f"gpuz-api-overview-card-{group_key}")
+        card.set_hexpand(True)
+
+        title_label = Gtk.Label(label=item["title"])
+        title_label.set_xalign(0)
+        title_label.add_css_class("gpuz-summary-health-title")
+        value_label = Gtk.Label(label=item["value"])
+        value_label.set_xalign(0)
+        value_label.set_wrap(True)
+        value_label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        value_label.add_css_class("gpuz-api-overview-value")
+        detail_label = Gtk.Label(label=item["detail"])
+        detail_label.set_xalign(0)
+        detail_label.set_wrap(True)
+        detail_label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        detail_label.add_css_class("gpuz-api-overview-detail")
+        card.append(title_label)
+        card.append(value_label)
+        card.append(detail_label)
+        self._api_overview_labels[group_key][item["key"]] = {
+            "value": value_label,
+            "detail": detail_label,
+        }
+        return card
 
     def _get_api_overview_values(self) -> dict:
         vk_data = self.summary_data.get("vulkan", {}) or {}
@@ -2667,48 +2720,43 @@ class GpuZView(Gtk.Box):
         def display_count(value):
             return str(value) if value else "—"
 
-        def record_prefix(index):
-            return f"#{index} " if len(cl_matches) > 1 else ""
-
-        selected_platforms = []
-        seen_platforms = set()
-        for platform, _device in cl_matches:
-            identity = (
-                platform.get("name", ""),
-                platform.get("vendor", ""),
-                platform.get("version", ""),
+        opencl_metrics = []
+        for idx, (platform, device) in enumerate(cl_matches, start=1):
+            platform_detail = "\n".join((
+                f"Platform Version: {display_value(platform.get('version'))}",
+                f"Platform Extensions: "
+                f"{display_count(platform.get('extensions_count', 0))}",
+            ))
+            opencl_metrics.append(
+                metric(
+                    f"platform_{idx}", "Platform",
+                    display_value(platform.get("name")),
+                    platform_detail,
+                )
             )
-            if identity not in seen_platforms:
-                seen_platforms.add(identity)
-                selected_platforms.append(platform)
-
-        platform_names = [
-            (
-                f"#{idx} {display_value(platform.get('name'))}"
-                if len(selected_platforms) > 1
-                else display_value(platform.get("name"))
+            device_field_values = (
+                ("Device Type", device.get("device_type")),
+                ("Device Extensions", display_count(
+                    device.get("extensions_count", 0)
+                )),
+                ("Device Profile", device.get("device_profile")),
+                ("Conformance", device.get("conformance_test")),
+                ("Driver", device.get("driver_version")),
             )
-            for idx, platform in enumerate(selected_platforms, start=1)
-        ]
-        platform_details = []
-        for idx, platform in enumerate(selected_platforms, start=1):
-            prefix = f"#{idx} " if len(selected_platforms) > 1 else ""
-            platform_details.append(
-                f"{prefix}Platform Version: {display_value(platform.get('version'))}\n"
-                f"{prefix}Platform Extensions: "
-                f"{display_count(platform.get('extensions_count', 0))}"
+            device_detail_fields = [
+                f"{label}: {display_value(value)}"
+                for label, value in device_field_values
+                if value not in (None, "")
+            ]
+            opencl_metrics.append(
+                metric(
+                    f"device_{idx}", "Device",
+                    display_value(device.get("name")),
+                    "\n".join(device_detail_fields),
+                )
             )
-
-        device_names = []
-        device_details = []
-        for idx, (_platform, device) in enumerate(cl_matches, start=1):
-            name = display_value(device.get("name"))
-            device_names.append(
-                f"#{idx} {name}" if len(cl_matches) > 1 else name
-            )
-            feature_values = (
-                ("Type", device.get("device_type")),
-                ("Profile", device.get("device_profile")),
+            memory_fields = (
+                ("Device OpenCL Version", device.get("version")),
                 ("OpenCL C", device.get("opencl_c_version")),
                 ("OpenCL C Features", display_count(
                     device.get("opencl_c_features_count", 0)
@@ -2717,33 +2765,33 @@ class GpuZView(Gtk.Box):
                 ("Max Workgroup", device.get("workgroup_size")),
                 ("Max Clock", device.get("max_clock")),
                 ("Unified Memory", device.get("unified_memory")),
-                ("Conformance", device.get("conformance_test")),
             )
-            features = " · ".join(
+            memory_feature_details = [
                 f"{label}: {display_value(value)}"
-                for label, value in feature_values
+                for label, value in memory_fields
                 if value not in (None, "")
-            )
-            prefix = record_prefix(idx)
-            device_details.append(
-                f"{prefix}Device Extensions: "
-                f"{display_count(device.get('extensions_count', 0))}\n"
-                f"{prefix}Device OpenCL Version: {display_value(device.get('version'))}\n"
-                f"{prefix}Features: {features or '—'}"
+            ]
+            memory_detail_fields = [
+                f"Local: {display_value(device.get('local_memory'))}",
+                *memory_feature_details,
+            ]
+            opencl_metrics.append(
+                metric(
+                    f"memory_{idx}", "Memory & Specs",
+                    f"Global: {display_value(device.get('global_memory'))}",
+                    "\n".join(memory_detail_fields),
+                )
             )
 
-        memory_values = [
-            f"{record_prefix(idx)}Global: {display_value(device.get('global_memory'))}"
-            for idx, (_platform, device) in enumerate(cl_matches, start=1)
-        ]
-        memory_details = [
-            f"{record_prefix(idx)}Local: {display_value(device.get('local_memory'))}"
-            for idx, (_platform, device) in enumerate(cl_matches, start=1)
-        ]
-        driver_values = [
-            f"{record_prefix(idx)}{display_value(device.get('driver_version'))}"
-            for idx, (_platform, device) in enumerate(cl_matches, start=1)
-        ]
+        if not opencl_metrics:
+            opencl_metrics = [
+                metric("platform_1", "Platform", "Not detected"),
+                metric(
+                    "device_1", "Device",
+                    "No matching GPU device" if platforms else "Not detected",
+                ),
+                metric("memory_1", "Memory & Specs", "—"),
+            ]
         vdpau_version = _clean_version(vdpau_data.get("api_version", ""))
         vdpau_supported = bool(vdpau_data.get("supported"))
         vk_version_details = []
@@ -2832,9 +2880,17 @@ class GpuZView(Gtk.Box):
             ],
             "opengl": [
                 metric(
+                    "renderer", "Renderer",
+                    gl_data.get("renderer", "—"),
+                    f"Vendor: {gl_data.get('vendor') or '—'}",
+                ),
+                metric(
                     "opengl_version", "OpenGL Version",
                     gl_version or ("Supported" if gl_available else "Not detected"),
-                    f"Extensions: {gl_extensions_count or '—'}",
+                    "\n".join((
+                        f"GLSL Version: {glsl_version or '—'}",
+                        f"Extensions: {gl_extensions_count or '—'}",
+                    )),
                 ),
                 metric(
                     "egl_version", "EGL Version",
@@ -2849,36 +2905,8 @@ class GpuZView(Gtk.Box):
                     es_version or ("Supported" if gl_available else "Not detected"),
                     f"Extensions: {es_extensions_count or '—'}",
                 ),
-                metric(
-                    "glsl_version", "GLSL Version",
-                    glsl_version or "—",
-                ),
-                metric("renderer", "Renderer", gl_data.get("renderer", "—")),
-                metric("vendor", "Vendor", gl_data.get("vendor", "—")),
             ],
-            "opencl": [
-                metric(
-                    "platform", "Platform",
-                    "\n".join(platform_names) or "Not detected",
-                    "\n\n".join(platform_details),
-                ),
-                metric(
-                    "device", "Device",
-                    "\n".join(device_names) or (
-                        "No matching GPU device" if platforms else "Not detected"
-                    ),
-                    "\n\n".join(device_details),
-                ),
-                metric(
-                    "memory", "Memory",
-                    "\n".join(memory_values) or "—",
-                    "\n".join(memory_details),
-                ),
-                metric(
-                    "driver", "Driver",
-                    "\n".join(driver_values) or "—",
-                ),
-            ],
+            "opencl": opencl_metrics,
             "vdpau": [
                 metric(
                     "status", "Status",
@@ -2896,10 +2924,23 @@ class GpuZView(Gtk.Box):
     def _update_api_overview(self):
         values = self._get_api_overview_values()
         for group_key, metrics in values.items():
+            labels = self._api_overview_labels[group_key]
+            if labels.keys() != {item["key"] for item in metrics}:
+                flow = self._api_overview_flows[group_key]
+                child = flow.get_first_child()
+                while child:
+                    next_child = child.get_next_sibling()
+                    flow.remove(child)
+                    child = next_child
+                labels.clear()
+                for item in metrics:
+                    flow.append(self._create_api_overview_card(group_key, item))
+                continue
+
             for item in metrics:
-                labels = self._api_overview_labels[group_key][item["key"]]
-                labels["value"].set_label(item["value"])
-                labels["detail"].set_label(item["detail"])
+                item_labels = labels[item["key"]]
+                item_labels["value"].set_label(item["value"])
+                item_labels["detail"].set_label(item["detail"])
 
     @staticmethod
     def _get_gpu_sensor_metric_readings(stats: dict) -> dict:
@@ -3262,9 +3303,6 @@ class GpuZView(Gtk.Box):
     def update_summary_data(self, data: dict):
         """Update GPU list and refresh UI when fresh summary data arrives."""
         self.summary_data = data
-        if self.system_only:
-            self._refresh_system_content()
-            return
 
         self.gpus = self._extract_gpu_list()
 
@@ -3287,8 +3325,8 @@ class GpuZView(Gtk.Box):
             return
         if hasattr(self, "card_content_box"):
             self._refresh_graphics_card_content()
-        if hasattr(self, "sys_content_box"):
-            self._refresh_system_content()
+        if hasattr(self, "_system_overview_flow"):
+            self._refresh_system_overview_cards()
         self._update_sensors()
 
     def _on_gpu_selected(self, dropdown, _pspec):
@@ -3320,17 +3358,10 @@ class GpuZView(Gtk.Box):
 
     def _scroll_gpu_pages_to_top(self):
         """Reset GPU-Z page positions when switching GPUs."""
-        for scroll_name in ("card_scroll", "sensors_scroll", "system_scroll"):
+        for scroll_name in ("card_scroll", "sensors_scroll"):
             scroll = getattr(self, scroll_name, None)
             if scroll is not None:
                 scroll.get_vadjustment().set_value(0)
-
-    def _on_view_changed(self, _stack, _pspec):
-        self._update_gpu_selector_visibility()
-
-    def _update_gpu_selector_visibility(self):
-        visible_name = self.view_stack.get_visible_child_name()
-        self.gpu_selector_bar.set_visible(visible_name != "system")
 
     def _update_gpu_selector_logo(self):
         gpu = self._get_current_gpu()

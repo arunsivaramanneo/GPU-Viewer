@@ -657,8 +657,6 @@ else:
                 self.gpuz_view.update_summary_data(data)
             if getattr(self, "sensor_info_view", None) is not None:
                 self.sensor_info_view.update_summary_data(data)
-            if getattr(self, "system_info_view", None) is not None:
-                self.system_info_view.update_summary_data(data)
 
         def set_view_mode(self, mode: str):
             """Switch between 'dashboard' and 'gpuz' view modes."""
@@ -952,23 +950,6 @@ else:
                 _register("summary", "Summary", "view-list-symbolic", _build_summary)
 
             _register_summary()
-
-            def _build_system_info():
-                self.system_info_view = GpuZView(
-                    self,
-                    results,
-                    getattr(self, "summary_data", {}),
-                    embedded=True,
-                    system_only=True,
-                )
-                return self.system_info_view
-
-            _register(
-                "system_page",
-                "System",
-                "computer-symbolic",
-                _build_system_info,
-            )
 
             # Register all supported tabs immediately so they appear in the header bar.
             if results.get("vulkan"):
