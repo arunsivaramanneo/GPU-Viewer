@@ -27,7 +27,20 @@ glxinfo/vulkaninfo/clinfo with the combination of grep, CAT , AWK commands and
 displayed in the front-end. There is no hard OpenGL Programming involved, until
 glxinfo, vulkaninfo and clinfo works the GPU-viewer will also work
 
-<img width="1778" height="1294" alt="Screenshot From 2026-11-05 22-00-54" src="https://github.com/user-attachments/assets/f026f90f-1ebf-43ca-beef-a7052b4790d0" />
+<img width="3556" height="2404" alt="Screenshot From 2026-12-07 19-17-25" src="https://github.com/user-attachments/assets/8a321928-714a-458d-a1ad-2ae6d4772f4a" />
+
+<img width="3556" height="2404" alt="Screenshot From 2026-12-07 19-17-31" src="https://github.com/user-attachments/assets/4b2f2439-ef6e-4b75-bee0-91461b37fbd7" />
+
+<img width="3556" height="2404" alt="Screenshot From 2026-12-07 19-17-33" src="https://github.com/user-attachments/assets/60515ab8-339c-46d8-8257-465095e35f5f" />
+
+<img width="3556" height="2404" alt="Screenshot From 2026-12-07 19-17-36" src="https://github.com/user-attachments/assets/3540abd2-2611-4009-84f0-8ae0fe697075" />
+
+<img width="3556" height="2404" alt="Screenshot From 2026-12-07 19-17-39" src="https://github.com/user-attachments/assets/54674506-2343-4c22-be52-f7c86455e3bd" />
+
+
+
+
+
 
 Light Theme
 ![Screenshot From 2026-02-27 17-49-05](https://github.com/user-attachments/assets/2c8145dd-1e93-4c53-b69b-aecff3ada902)
