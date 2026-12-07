@@ -23,7 +23,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Gtk,Gio,Adw,GdkPixbuf
 
-from Common import setup_expander, create_scrollbar, bind_expander,setMargin, setup,bind1, ExpandDataObject,add_tree_node,getGpuImage, create_sidebar_toggle
+from Common import setup_expander, create_scrollbar, bind_expander,setMargin, setup,bind1, ExpandDataObject,add_tree_node,getGpuImage
 from OpenGLViewer import get_gpuz_vendor_logo_pixbuf
 
 platformDetailsHeader = ["Platform Information ", "Details "]
@@ -744,7 +744,6 @@ def openCL(self, tab, preloaded_platforms=None):
     split_view.set_content(content_page)
     
     # Add the split view to its new container
-    create_sidebar_toggle(split_view_container, split_view)
     split_view_container.append(split_view)
     
     # The Platform & Device Header Bar (Option A: compact logo-left + labeled dropdowns)

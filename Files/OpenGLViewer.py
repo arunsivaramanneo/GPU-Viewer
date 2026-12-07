@@ -30,7 +30,7 @@ from gi.repository import Gtk,Gio,GObject,Adw,GdkPixbuf,Pango
 
 Adw.init()
 
-from Common import getScreenSize,createMainFile,create_scrollbar,setMargin,fetchContentsFromCommand,appendLimitsRHS,create_tab,getLogo,getGpuImage, create_sidebar_toggle
+from Common import getScreenSize,createMainFile,create_scrollbar,setMargin,fetchContentsFromCommand,appendLimitsRHS,create_tab,getLogo,getGpuImage
 
 Title = [""]
 Title2 = ["OpenGL Information ", " Details"]
@@ -171,7 +171,9 @@ def _resolve_image_path(filename):
 def get_gpuz_vendor_logo_pixbuf(renderer):
     """Return a 38x38 vendor logo pixbuf matching GpuZViewer's header style."""
     text = (renderer or "").lower()
-    if any(tok in text for tok in ("amd", "radeon", "ryzen", "ati")):
+    if "llvm" in text or "llvmpipe" in text:
+        filename = os.path.basename(const.LLVM_LOGO_SVG)
+    elif any(tok in text for tok in ("amd", "radeon", "ryzen", "ati")):
         filename = (
             os.path.basename(const.AMD_LOGO_PNG)
             if getattr(const, "AMD_LOGO_PNG", "")
@@ -2118,7 +2120,6 @@ def OpenGL(self, tab):
     split_view.set_content(content_page)
 
     opengl_box.append(banner_row)
-    create_sidebar_toggle(opengl_box, split_view)
     opengl_box.append(split_view)
 
     sidebar_listboxes[0].select_row(sidebar_listboxes[0].get_row_at_index(0))

@@ -917,8 +917,6 @@ class GpuZView(Gtk.Box):
         self.dashboard_button = None
         self.theme_btn = None
         self.repository_btn = None
-        self._refresh_interval_dropdown = None
-        self._syncing_refresh_interval = False
         self._summary_metric_cards = {}
         self.add_css_class("gpuz-container")
 
@@ -2094,32 +2092,6 @@ class GpuZView(Gtk.Box):
     def _build_sensors_tab(self) -> Gtk.Widget:
         sensor_page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         sensor_page.add_css_class("gpuz-sensor-page")
-        interval_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        interval_box.set_halign(Gtk.Align.END)
-        interval_box.set_margin_top(6)
-        interval_box.set_margin_end(12)
-        interval_label = Gtk.Label(label="Stats refresh interval:")
-        interval_label.add_css_class("gpuz-frame-label")
-        interval_box.append(interval_label)
-        refresh_interval_values = getattr(
-            self.app, "_refresh_interval_values", [250, 500, 1000, 2000, 5000]
-        )
-        interval_options = ["250 ms", "500 ms", "1 s", "2 s", "5 s"]
-        self._refresh_interval_dropdown = Gtk.DropDown.new(
-            Gtk.StringList.new(interval_options), None
-        )
-        current_interval = getattr(self.app, "_current_refresh_interval_ms", 1000)
-        try:
-            selected_interval = refresh_interval_values.index(current_interval)
-        except ValueError:
-            selected_interval = 2
-        self._refresh_interval_dropdown.set_selected(selected_interval)
-        self._refresh_interval_dropdown.connect(
-            "notify::selected", self._on_refresh_interval_selected
-        )
-        interval_box.append(self._refresh_interval_dropdown)
-        sensor_page.append(interval_box)
-
         scroll = Gtk.ScrolledWindow()
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         scroll.set_vexpand(True)
@@ -2249,27 +2221,6 @@ class GpuZView(Gtk.Box):
         rule.set_valign(Gtk.Align.CENTER)
         row.append(rule)
         return row
-
-    def _on_refresh_interval_selected(self, dropdown, _pspec):
-        if self._syncing_refresh_interval:
-            return
-        selected = dropdown.get_selected()
-        values = getattr(
-            self.app, "_refresh_interval_values", [250, 500, 1000, 2000, 5000]
-        )
-        if selected >= len(values):
-            return
-
-        interval_ms = values[selected]
-        if hasattr(self.app, "config"):
-            self.app.config.set_refresh_interval(interval_ms)
-        self.app._current_refresh_interval_ms = interval_ms
-
-        dashboard_dropdown = getattr(self.app, "_interval_dropdown", None)
-        if dashboard_dropdown is not None and dashboard_dropdown.get_selected() != selected:
-            dashboard_dropdown.set_selected(selected)
-        else:
-            self.set_refresh_interval(interval_ms)
 
     def _format_live_val(self, val_str: str) -> str:
         """Format live sensor / telemetry string: clean whitespace."""
@@ -3727,17 +3678,6 @@ class GpuZView(Gtk.Box):
 
     def set_refresh_interval(self, interval_ms: int):
         self.app._current_refresh_interval_ms = interval_ms
-        values = getattr(
-            self.app, "_refresh_interval_values", [250, 500, 1000, 2000, 5000]
-        )
-        if self._refresh_interval_dropdown is not None and interval_ms in values:
-            selected = values.index(interval_ms)
-            if self._refresh_interval_dropdown.get_selected() != selected:
-                self._syncing_refresh_interval = True
-                try:
-                    self._refresh_interval_dropdown.set_selected(selected)
-                finally:
-                    self._syncing_refresh_interval = False
         if self.sensor_timer_id:
             self._start_sensor_polling()
 
