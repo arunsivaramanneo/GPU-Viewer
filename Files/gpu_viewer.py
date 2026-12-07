@@ -985,6 +985,12 @@ else:
                 _register("opencl_page", "OpenCL", "OpenCL", _build_opencl)
                 self._tab_preparers["opencl_page"] = _prepare_opencl
 
+            if results.get("vdpau"):
+                def _build_vdpau():
+                    box = Gtk.Box.new(Gtk.Orientation.VERTICAL, 10)
+                    return vdpauinfo(box)
+                _register("vdpau_page", "VDPAU", "vdpauinfo", _build_vdpau)
+
             def _build_sensors_info():
                 self.sensor_info_view = GpuZView(
                     self,
@@ -1001,12 +1007,6 @@ else:
                 "utilities-system-monitor-symbolic",
                 _build_sensors_info,
             )
-
-            if results.get("vdpau"):
-                def _build_vdpau():
-                    box = Gtk.Box.new(Gtk.Orientation.VERTICAL, 10)
-                    return vdpauinfo(box)
-                _register("vdpau_page", "VDPAU", "vdpauinfo", _build_vdpau)
 
             # About page has no subprocesses — build immediately
             page3_box = Gtk.Box.new(Gtk.Orientation.VERTICAL, 10)

@@ -91,7 +91,7 @@ def get_gpuz_css(is_dark: bool = True) -> str:
 }
 
 .gpuz-system-overview .summary-card-title {
-    color: #ffffff;
+;
     font-weight: 700;
     font-size: 13.5pt;
 }
@@ -109,7 +109,6 @@ def get_gpuz_css(is_dark: bool = True) -> str:
 }
 
 .gpuz-system-overview .gpuz-system-row-title {
-    color: #ffffff;
     font-size: 10.5pt;
     font-weight: 600;
 }
@@ -132,7 +131,6 @@ def get_gpuz_css(is_dark: bool = True) -> str:
 .gpuz-header-title {
     font-size: 13pt;
     font-weight: 700;
-    color: #ffffff;
     letter-spacing: 0.1px;
 }
 
@@ -156,16 +154,25 @@ def get_gpuz_css(is_dark: bool = True) -> str:
     margin: 0;
 }
 
-.gpuz-section-header image {
-    color: #ffffff;
-}
 
 .gpuz-section-title {
     font-size: 8.5pt;
     font-weight: 800;
-    color: #ffffff;
     letter-spacing: 0.6px;
     text-transform: uppercase;
+}
+
+.gpuz-sensor-group-heading {
+    color: #ffffff;
+    font-size: 8.5pt;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+}
+
+.gpuz-section-heading-rule {
+    background-color: rgba(255, 255, 255, 0.16);
+    min-height: 1px;
 }
 
 .gpuz-section-sep {
@@ -356,6 +363,18 @@ def get_gpuz_css(is_dark: bool = True) -> str:
     box-shadow: 0 4px 12px rgba(245, 194, 17, 0.30);
 }
 
+.gpuz-api-overview-card-vdpau {
+    border-color: rgba(45, 212, 191, 0.50);
+    border-left-color: #2dd4bf;
+    background-color: #1b2b2b;
+}
+
+.gpuz-api-overview-card-vdpau:hover {
+    border-color: rgba(45, 212, 191, 0.82);
+    background-color: #203535;
+    box-shadow: 0 4px 12px rgba(45, 212, 191, 0.28);
+}
+
 .gpuz-api-overview-value {
     color: #ffffff;
     font-size: 10pt;
@@ -368,13 +387,11 @@ def get_gpuz_css(is_dark: bool = True) -> str:
 }
 
 .gpuz-summary-health-title {
-    color: rgba(255, 255, 255, 0.72);
     font-size: 8pt;
     font-weight: 700;
 }
 
 .gpuz-summary-health-value {
-    color: #ffffff;
     font-size: 15pt;
     font-weight: 700;
 }
@@ -487,7 +504,6 @@ def get_gpuz_css(is_dark: bool = True) -> str:
 }
 
 .gpuz-system-overview .gpuz-system-row-title {
-    color: #475569;
     font-size: 10.5pt;
     font-weight: 600;
 }
@@ -620,6 +636,18 @@ def get_gpuz_css(is_dark: bool = True) -> str:
     box-shadow: 0 4px 12px rgba(181, 137, 0, 0.24);
 }
 
+.gpuz-api-overview-card-vdpau {
+    border-color: rgba(13, 148, 136, 0.38);
+    border-left-color: #0d9488;
+    background-color: #f0fdfa;
+}
+
+.gpuz-api-overview-card-vdpau:hover {
+    border-color: rgba(13, 148, 136, 0.68);
+    background-color: #e6fffb;
+    box-shadow: 0 4px 12px rgba(13, 148, 136, 0.18);
+}
+
 .gpuz-api-overview-value {
     color: rgba(0, 0, 0, 0.87);
     font-size: 10pt;
@@ -680,6 +708,19 @@ def get_gpuz_css(is_dark: bool = True) -> str:
     color: #F8F8F8;
     letter-spacing: 0.6px;
     text-transform: uppercase;
+}
+
+.gpuz-sensor-group-heading {
+    color: #0f172a;
+    font-size: 8.5pt;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+}
+
+.gpuz-section-heading-rule {
+    background-color: rgba(15, 23, 42, 0.18);
+    min-height: 1px;
 }
 
 .gpuz-section-sep {
@@ -2084,32 +2125,78 @@ class GpuZView(Gtk.Box):
         content.set_margin_top(10)
         content.set_margin_bottom(12)
 
-        heading = Gtk.Label(label="Live Sensors")
-        heading.set_xalign(0)
-        heading.add_css_class("gpuz-section-title")
-        content.append(heading)
+    #    heading = Gtk.Label(label="Live Sensors")
+    #    heading.set_xalign(0)
+    #    heading.add_css_class("gpuz-section-title")
+    #    content.append(heading)
 
-        self._sensor_health_flow = Gtk.FlowBox()
-        self._sensor_health_flow.set_selection_mode(Gtk.SelectionMode.NONE)
-        self._sensor_health_flow.set_homogeneous(True)
-        self._sensor_health_flow.set_min_children_per_line(1)
-        self._sensor_health_flow.set_max_children_per_line(3)
-        self._sensor_health_flow.set_row_spacing(8)
-        self._sensor_health_flow.set_column_spacing(8)
-        content.append(self._sensor_health_flow)
+        self._sensor_metric_sections = {}
+        for section_key, title, metric_keys in (
+            (
+                "gpu",
+                "GPU Stats",
+                {
+                    "usage", "temperature", "vram_used", "gpu_clock", "vram_clock",
+                    "hotspot", "memory_bus", "gtt_used", "power", "fan", "voltage",
+                },
+            ),
+            (
+                "cpu",
+                "CPU, RAM & Swap Stats",
+                {"cpu_usage", "cpu_temperature", "ram_usage", "swap_usage"},
+            ),
+            ("network", "Network Stats", {"net_down", "net_up"}),
+        ):
+            section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            section.append(
+                self._build_section_heading_row(
+                    title, "gpuz-sensor-group-heading"
+                )
+            )
 
-        self._sensor_health_empty_label = Gtk.Label(
-            label="No live sensor readings are currently available"
-        )
-        self._sensor_health_empty_label.add_css_class("dim-label")
-        self._sensor_health_empty_label.set_xalign(0)
-        content.append(self._sensor_health_empty_label)
-        self._sensor_metric_cards = {}
+            flow = Gtk.FlowBox()
+            flow.set_selection_mode(Gtk.SelectionMode.NONE)
+            flow.set_homogeneous(True)
+            flow.set_min_children_per_line(1)
+            flow.set_max_children_per_line(3)
+            flow.set_row_spacing(8)
+            flow.set_column_spacing(8)
+            section.append(flow)
+
+            empty_label = Gtk.Label(
+                label=f"No {title.lower()} readings are currently available"
+            )
+            empty_label.add_css_class("dim-label")
+            empty_label.set_xalign(0)
+            section.append(empty_label)
+            content.append(section)
+
+            self._sensor_metric_sections[section_key] = {
+                "flow": flow,
+                "cards": {},
+                "empty_label": empty_label,
+                "metric_keys": metric_keys,
+            }
 
         scroll.set_child(content)
         sensor_page.append(scroll)
         self._update_sensors()
         return sensor_page
+
+    @staticmethod
+    def _build_section_heading_row(title: str, heading_class: str) -> Gtk.Widget:
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        heading = Gtk.Label(label=title)
+        heading.set_xalign(0)
+        heading.add_css_class(heading_class)
+        row.append(heading)
+
+        rule = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        rule.add_css_class("gpuz-section-heading-rule")
+        rule.set_hexpand(True)
+        rule.set_valign(Gtk.Align.CENTER)
+        row.append(rule)
+        return row
 
     def _on_refresh_interval_selected(self, dropdown, _pspec):
         if self._syncing_refresh_interval:
@@ -2151,7 +2238,7 @@ class GpuZView(Gtk.Box):
         """Poll telemetry and update values and sparklines."""
         gpu = self._get_current_gpu()
         idx = gpu.get("card_index", 0)
-        stats = get_gpu_stats_for_index(idx) or {}
+        stats = get_gpu_stats_for_index(idx) or gpu.get("stats", {}) or {}
         self._update_summary_health_metrics(stats)
 
         # System telemetry
@@ -2169,14 +2256,20 @@ class GpuZView(Gtk.Box):
             net_down_mbps,
             net_up_mbps,
         )
-        if hasattr(self, "_sensor_health_flow"):
-            self._update_live_metric_cards(
-                self._sensor_health_flow,
-                self._sensor_metric_cards,
-                self._sensor_health_empty_label,
-                sensor_metrics,
-                card_class="gpuz-sensor-metric-card",
-            )
+        if hasattr(self, "_sensor_metric_sections"):
+            for section in self._sensor_metric_sections.values():
+                section_metrics = {
+                    key: metric
+                    for key, metric in sensor_metrics.items()
+                    if key in section["metric_keys"]
+                }
+                self._update_live_metric_cards(
+                    section["flow"],
+                    section["cards"],
+                    section["empty_label"],
+                    section_metrics,
+                    card_class="gpuz-sensor-metric-card",
+                )
 
         # ── Real-time updates for GPU Hardware tab labels ──────────────────
         live = getattr(self, "_hw_live_labels", {})
@@ -2494,10 +2587,11 @@ class GpuZView(Gtk.Box):
         strip.set_margin_top(2)
         strip.set_margin_bottom(4)
 
-        heading = Gtk.Label(label="GPU Live Statistics")
-        heading.set_xalign(0)
-        heading.add_css_class("gpuz-summary-health-heading")
-        strip.append(heading)
+        strip.append(
+            self._build_section_heading_row(
+                "GPU Live Statistics", "gpuz-summary-health-heading"
+            )
+        )
 
         self._summary_health_flow = Gtk.FlowBox()
         self._summary_health_flow.set_selection_mode(Gtk.SelectionMode.NONE)
@@ -2538,10 +2632,11 @@ class GpuZView(Gtk.Box):
         )
         for group_key, title in group_titles:
             section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-            group_heading = Gtk.Label(label=title)
-            group_heading.set_xalign(0)
-            group_heading.add_css_class("gpuz-api-overview-group-heading")
-            section.append(group_heading)
+            section.append(
+                self._build_section_heading_row(
+                    title, "gpuz-api-overview-group-heading"
+                )
+            )
 
             flow = Gtk.FlowBox()
             flow.set_selection_mode(Gtk.SelectionMode.NONE)
@@ -2561,10 +2656,11 @@ class GpuZView(Gtk.Box):
 
         system_section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         system_section.add_css_class("gpuz-system-overview")
-        system_heading = Gtk.Label(label="System Overview")
-        system_heading.set_xalign(0)
-        system_heading.add_css_class("gpuz-api-overview-group-heading")
-        system_section.append(system_heading)
+        system_section.append(
+            self._build_section_heading_row(
+                "System Overview", "gpuz-api-overview-group-heading"
+            )
+        )
 
         self._system_overview_flow = Gtk.FlowBox()
         self._system_overview_flow.set_selection_mode(Gtk.SelectionMode.NONE)
@@ -2632,11 +2728,6 @@ class GpuZView(Gtk.Box):
                 "value": str(value) if value not in (None, "") else "—",
                 "detail": str(detail) if detail not in (None, "") else "",
             }
-
-        def count_label(value, singular, plural):
-            if not value:
-                return ""
-            return f"{value} {singular if value == 1 else plural}"
 
         vk_exts = [ext.lower() for ext in (vk_dev.get("extensions") or [])]
         has_ray_tracing = vk_dev.get("has_ray_tracing")
@@ -2783,13 +2874,6 @@ class GpuZView(Gtk.Box):
         vdpau_supported = bool(vdpau_data.get("supported"))
         vk_version_details = []
         instance_version = _clean_version(vk_data.get("instance_version", ""))
-        instance_counts = [
-            label for label in (
-                count_label(instance_extensions, "Extension", "Extensions"),
-                count_label(instance_layers, "Layer", "Layers"),
-            )
-            if label
-        ]
         conformance_version = (vk_dev.get("conformance_version") or "").strip()
         if conformance_version:
             vk_version_details.append(f"Conformance {conformance_version}")
@@ -2822,7 +2906,14 @@ class GpuZView(Gtk.Box):
                 metric(
                     "instances", "Instances",
                     instance_version,
-                    " · ".join(instance_counts),
+                    "\n".join(
+                        f"{label}: {count}"
+                        for label, count in (
+                            ("Extensions", instance_extensions),
+                            ("Layers", instance_layers),
+                        )
+                        if count
+                    ),
                 ),
                 metric(
                     "driver", "Driver", vk_driver,
@@ -2836,33 +2927,35 @@ class GpuZView(Gtk.Box):
                     ),
                 ),
                 metric(
-                    "memory", "Memory",
-                    f"{memory_types} types · {memory_heaps} heaps"
-                    if memory_types or memory_heaps else "—",
-                ),
-                metric(
-                    "device_extensions_formats", "Device Extensions & Formats",
-                    " · ".join(
-                        label for label in (
-                            count_label(device_extensions, "Extension", "Extensions"),
-                            count_label(device_formats, "Format", "Formats"),
+                    "memory_queues", "Memory, Queues, Formats & Extensions",
+                    f"Memory Types: {memory_types}" if memory_types else "—",
+                    "\n".join(
+                        value for value in (
+                            f"Memory Heaps: {memory_heaps}" if memory_heaps else "",
+                            f"Queue Families: {queue_families}" if queue_families else "",
+                            *(
+                                [f"Device Extensions: {device_extensions}"]
+                                if device_extensions else []
+                            ),
+                            *(
+                                [f"Device Formats: {device_formats}"]
+                                if device_formats else []
+                            ),
                         )
-                        if label
-                    ) or "—",
+                        if value
+                    ),
                 ),
                 metric(
-                    "queue_families", "Queue Families",
-                    queue_families if queue_families else "—",
-                ),
-                metric(
-                    "features", "Features",
+                    "features_video", "Features & Vulkan Video",
                     f"Ray Tracing: {'Supported' if has_ray_tracing else 'Not detected'}",
-                    f"Mesh Shaders: {'Supported' if has_mesh_shader else 'Not detected'}",
-                ),
-                metric(
-                    "video_status", "Vulkan Video",
-                    "Supported" if video_supported else "Not detected",
-                    "\n".join(video_profile_details),
+                    "\n".join(
+                        value for value in (
+                            f"Mesh Shaders: {'Supported' if has_mesh_shader else 'Not detected'}",
+                            f"Vulkan Video: {'Supported' if video_supported else 'Not detected'}",
+                            *video_profile_details,
+                        )
+                        if value
+                    ),
                 ),
             ],
             "opengl": [
@@ -3062,11 +3155,7 @@ class GpuZView(Gtk.Box):
     @staticmethod
     def _get_summary_metric_readings(stats: dict) -> dict:
         sensor_metrics = GpuZView._get_gpu_sensor_metric_readings(stats)
-        return {
-            key: sensor_metrics[key]
-            for key in ("usage", "temperature", "vram_used")
-            if key in sensor_metrics
-        }
+        return dict(list(sensor_metrics.items())[:3])
 
     @staticmethod
     def _get_sensor_metric_readings(
@@ -3189,11 +3278,27 @@ class GpuZView(Gtk.Box):
             if metric_order.index(existing_key) < metric_order.index(key)
         )
         flow.insert(card, position)
+        tooltip_state = {"text": ""}
+        if card_class == "gpuz-sensor-metric-card":
+            def query_tooltip(_widget, _x, _y, _keyboard_tooltip, tooltip):
+                if not tooltip_state["text"]:
+                    return False
+                tooltip.set_text(tooltip_state["text"])
+                return True
+
+            card.set_has_tooltip(True)
+            card.connect("query-tooltip", query_tooltip)
+            flow_child = card.get_parent()
+            if flow_child is not None:
+                flow_child.set_has_tooltip(True)
+                flow_child.connect("query-tooltip", query_tooltip)
+
         cards[key] = {
             "widget": card,
             "value": value_label,
             "detail": detail_label,
             "sparkline": sparkline,
+            "tooltip_state": tooltip_state,
         }
 
     @staticmethod
@@ -3234,8 +3339,8 @@ class GpuZView(Gtk.Box):
             card = cards[key]
             card["widget"].set_visible(True)
             if card_class == "gpuz-sensor-metric-card":
-                card["widget"].set_tooltip_text(
-                    self._sensor_metric_tooltip(key, metric)
+                card["tooltip_state"]["text"] = self._sensor_metric_tooltip(
+                    key, metric
                 )
             self._set_live_label(card, "value", metric["value"])
             self._set_live_label(card, "detail", metric["detail"])
@@ -3274,15 +3379,17 @@ class GpuZView(Gtk.Box):
         self._summary_health_empty_label.set_visible(True)
 
     def _reset_sensor_metric_cards(self):
-        if not hasattr(self, "_sensor_health_flow"):
+        if not hasattr(self, "_sensor_metric_sections"):
             return
-        child = self._sensor_health_flow.get_first_child()
-        while child is not None:
-            next_child = child.get_next_sibling()
-            self._sensor_health_flow.remove(child)
-            child = next_child
-        self._sensor_metric_cards.clear()
-        self._sensor_health_empty_label.set_visible(True)
+        for section in self._sensor_metric_sections.values():
+            flow = section["flow"]
+            child = flow.get_first_child()
+            while child is not None:
+                next_child = child.get_next_sibling()
+                flow.remove(child)
+                child = next_child
+            section["cards"].clear()
+            section["empty_label"].set_visible(True)
 
     def update_summary_data(self, data: dict):
         """Update GPU list and refresh UI when fresh summary data arrives."""

@@ -2186,6 +2186,12 @@ def _make_section_header(title: str, icon_name: str, subtitle: str = "") -> Gtk.
         sub.set_margin_start(6)
         box.append(sub)
 
+    rule = Gtk.Box()
+    rule.add_css_class("summary-tier-header-rule")
+    rule.set_hexpand(True)
+    rule.set_valign(Gtk.Align.CENTER)
+    box.append(rule)
+
     return box
 
 
@@ -2856,11 +2862,6 @@ def _make_gauge_dashboard(gpu_stats: dict, gauges_out: dict,
         valid_defs.append(("Power", "W", "power", float(power), "", 300.0))
     if fan is not None and fan >= 0:
         valid_defs.append(("Fan Speed", "%", "fan", float(fan_val), fan_sub, 100.0))
-    # System CPU & RAM Gauges
-    valid_defs.append(("CPU Usage", "%", "cpu", _usage_percent(cpu_usage), "", 100.0))
-    if cpu_temp is not None and cpu_temp > 0:
-        valid_defs.append(("CPU Temp", "°C", "cpu_temp", float(cpu_temp), "", 110.0))
-    valid_defs.append(("RAM Usage", "%", "ram", _usage_percent(ram_usage), "", 100.0))
     if swap_usage is not None and swap_usage != "—":
         swap_pct = _usage_percent(swap_usage)
         swap_match = re.search(r"([0-9\.]+\s*GB\s*/\s*[0-9\.]+\s*GB)", str(swap_usage))
@@ -2921,6 +2922,8 @@ def _make_card(title: str, icon_name: str, rows: list,
         frame.add_css_class("summary-telemetry-card")
     elif card_id and (card_id.startswith("gpu-hw-") or card_id == "system"):
         frame.add_css_class("summary-hero-card")
+    elif card_id and card_id.startswith("vdpau"):
+        frame.add_css_class("summary-vdpau-card")
 
     card_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
     frame.set_child(card_box)
@@ -3166,6 +3169,11 @@ def create_summary_page(app, results: dict) -> Gtk.Widget:
             font-size: 9.5pt;
         }
 
+        .summary-tier-header-rule {
+            background-color: rgba(255, 255, 255, 0.18);
+            min-height: 1px;
+        }
+
         .summary-card {
             border-style: solid;
             border-width: 1px;
@@ -3173,6 +3181,11 @@ def create_summary_page(app, results: dict) -> Gtk.Widget:
             border-radius: 12px;
             background-color: #262626;
             box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+        }
+
+        .summary-vdpau-card {
+            border-left: 3px solid #2dd4bf;
+            box-shadow: 0 4px 14px rgba(45, 212, 191, 0.14);
         }
 
         .summary-card:disabled {
@@ -3305,6 +3318,11 @@ def create_summary_page(app, results: dict) -> Gtk.Widget:
             font-size: 9.5pt;
         }
 
+        .summary-tier-header-rule {
+            background-color: rgba(15, 23, 42, 0.18);
+            min-height: 1px;
+        }
+
         .summary-card {
             border-style: solid;
             border-width: 1px;
@@ -3312,6 +3330,11 @@ def create_summary_page(app, results: dict) -> Gtk.Widget:
             border-radius: 12px;
             background-color: #f8fafc;
             box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+        }
+
+        .summary-vdpau-card {
+            border-left: 3px solid #0d9488;
+            box-shadow: 0 3px 10px rgba(13, 148, 136, 0.14);
         }
 
         .summary-card:disabled {
