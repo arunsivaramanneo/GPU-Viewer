@@ -91,7 +91,7 @@ def get_gpuz_css(is_dark: bool = True) -> str:
 }
 
 .gpuz-system-overview .summary-card-title {
-;
+    color: #ffffff;
     font-weight: 700;
     font-size: 13.5pt;
 }
@@ -109,6 +109,7 @@ def get_gpuz_css(is_dark: bool = True) -> str:
 }
 
 .gpuz-system-overview .gpuz-system-row-title {
+    color: rgba(255, 255, 255, 0.82);
     font-size: 10.5pt;
     font-weight: 600;
 }
@@ -387,11 +388,13 @@ def get_gpuz_css(is_dark: bool = True) -> str:
 }
 
 .gpuz-summary-health-title {
+    color: rgba(255, 255, 255, 0.82);
     font-size: 8pt;
     font-weight: 700;
 }
 
 .gpuz-summary-health-value {
+    color: #ffffff;
     font-size: 15pt;
     font-weight: 700;
 }
@@ -504,6 +507,7 @@ def get_gpuz_css(is_dark: bool = True) -> str:
 }
 
 .gpuz-system-overview .gpuz-system-row-title {
+    color: #334155;
     font-size: 10.5pt;
     font-weight: 600;
 }
@@ -2183,9 +2187,30 @@ class GpuZView(Gtk.Box):
         self._update_sensors()
         return sensor_page
 
-    @staticmethod
-    def _build_section_heading_row(title: str, heading_class: str) -> Gtk.Widget:
+    def _build_section_heading_row(
+        self,
+        title: str,
+        heading_class: str,
+        icon_path: str = None,
+        fallback_icon_name: str = None,
+        icon_size: int = 18,
+    ) -> Gtk.Widget:
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        icon = None
+        if icon_path:
+            try:
+                pixbuf = self._load_header_logo_pixbuf(icon_path, icon_size)
+                icon = Gtk.Picture.new_for_pixbuf(pixbuf)
+                icon.set_size_request(icon_size, icon_size)
+                icon.set_valign(Gtk.Align.CENTER)
+            except (GLib.Error, OSError):
+                icon = None
+        if icon is None and fallback_icon_name:
+            icon = Gtk.Image.new_from_icon_name(fallback_icon_name)
+            icon.set_pixel_size(icon_size)
+            icon.set_valign(Gtk.Align.CENTER)
+        if icon is not None:
+            row.append(icon)
         heading = Gtk.Label(label=title)
         heading.set_xalign(0)
         heading.add_css_class(heading_class)
@@ -2589,7 +2614,10 @@ class GpuZView(Gtk.Box):
 
         strip.append(
             self._build_section_heading_row(
-                "GPU Live Statistics", "gpuz-summary-health-heading"
+                "GPU Live Statistics",
+                "gpuz-summary-health-heading",
+                icon_path=self._resolve_image_path("GPU_Viewer.png"),
+                fallback_icon_name="video-display-symbolic",
             )
         )
 
@@ -2625,16 +2653,18 @@ class GpuZView(Gtk.Box):
         overview.set_margin_bottom(4)
 
         group_titles = (
-            ("vulkan", "Vulkan Overview"),
-            ("opengl", "OpenGL / OpenGL ES / EGL Overview"),
-            ("opencl", "OpenCL Overview"),
-            ("vdpau", "VDPAU Overview"),
+            ("vulkan", "Vulkan Overview", "Vulkan.png"),
+            ("opengl", "OpenGL / OpenGL ES / EGL Overview", "OpenGL.png"),
+            ("opencl", "OpenCL Overview", "OpenCL.svg"),
+            ("vdpau", "VDPAU Overview", "vdpauinfo.png"),
         )
-        for group_key, title in group_titles:
+        for group_key, title, logo_filename in group_titles:
             section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
             section.append(
                 self._build_section_heading_row(
-                    title, "gpuz-api-overview-group-heading"
+                    title,
+                    "gpuz-api-overview-group-heading",
+                    icon_path=self._resolve_image_path(logo_filename),
                 )
             )
 
@@ -2658,7 +2688,10 @@ class GpuZView(Gtk.Box):
         system_section.add_css_class("gpuz-system-overview")
         system_section.append(
             self._build_section_heading_row(
-                "System Overview", "gpuz-api-overview-group-heading"
+                "System Overview",
+                "gpuz-api-overview-group-heading",
+                fallback_icon_name="computer-symbolic",
+                icon_size=20,
             )
         )
 
@@ -2820,6 +2853,7 @@ class GpuZView(Gtk.Box):
                 ("Device Profile", device.get("device_profile")),
                 ("Conformance", device.get("conformance_test")),
                 ("Driver", device.get("driver_version")),
+                ("Device OpenCL Version", device.get("version")),
             )
             device_detail_fields = [
                 f"{label}: {display_value(value)}"
@@ -2834,7 +2868,6 @@ class GpuZView(Gtk.Box):
                 )
             )
             memory_fields = (
-                ("Device OpenCL Version", device.get("version")),
                 ("OpenCL C", device.get("opencl_c_version")),
                 ("OpenCL C Features", display_count(
                     device.get("opencl_c_features_count", 0)
