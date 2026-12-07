@@ -56,6 +56,7 @@ import cairo as _cairo
 
 import os
 import glob
+import colorsys
 import configparser
 import math
 import re
@@ -289,6 +290,7 @@ class SparklineWidget(Gtk.DrawingArea):
         self.spark_height = height
         self.gauge_type = gauge_type
         self._values = []
+        self._series_values = {}
         self.set_content_width(width)
         self.set_content_height(height)
         self.set_draw_func(self._on_draw)
@@ -301,6 +303,21 @@ class SparklineWidget(Gtk.DrawingArea):
         if len(self._values) > self.MAX_POINTS:
             self._values.pop(0)
         self.queue_draw()
+
+    def push_series_values(self, values: dict[int, float]):
+        """Append one sample to each indexed series and retain recent history."""
+        for series_index, value in values.items():
+            history = self._series_values.setdefault(series_index, [])
+            history.append(max(0.0, min(100.0, float(value))))
+            if len(history) > self.MAX_POINTS:
+                history.pop(0)
+        self.queue_draw()
+
+    @staticmethod
+    def series_color(series_index: int) -> str:
+        hue = (series_index * 0.618033988749895) % 1
+        red, green, blue = colorsys.hsv_to_rgb(hue, 0.65, 0.95)
+        return f"#{int(red * 255):02x}{int(green * 255):02x}{int(blue * 255):02x}"
 
     def _get_color(self, is_dark_bg):
         """Match colors from CircularGauge for consistency."""
@@ -335,6 +352,38 @@ class SparklineWidget(Gtk.DrawingArea):
         except Exception:
             is_dark_bg = True
             fg_r, fg_g, fg_b = 0.9, 0.9, 0.95
+        if self.gauge_type == "cpu_cores":
+            pad = 2
+            effective_w = width - 2 * pad
+            effective_h = height - 2 * pad
+            for series_index, values in sorted(self._series_values.items()):
+                if not values:
+                    continue
+                red, green, blue = (
+                    int(self.series_color(series_index)[offset:offset + 2], 16) / 255
+                    for offset in (1, 3, 5)
+                )
+                cr.save()
+                cr.set_source_rgba(red, green, blue, 0.9)
+                cr.set_line_width(1.6)
+                cr.set_line_cap(_cairo.LINE_CAP_ROUND)
+                cr.set_line_join(_cairo.LINE_JOIN_ROUND)
+                for index, value in enumerate(values):
+                    x = pad + (
+                        index / max(1, len(values) - 1)
+                    ) * effective_w
+                    y = (height - pad) - (value / 100) * effective_h
+                    if index == 0:
+                        cr.move_to(x, y)
+                    else:
+                        cr.line_to(x, y)
+                cr.stroke()
+                last_x = pad + effective_w
+                last_y = (height - pad) - (values[-1] / 100) * effective_h
+                cr.arc(last_x, last_y, 2, 0, 2 * math.pi)
+                cr.fill()
+                cr.restore()
+            return
         r, g, b = self._get_color(is_dark_bg)
         vals = self._values
         n = len(vals)
@@ -472,6 +521,9 @@ def get_gpu_stats_for_index(gpu_index):
         'fan_speed': -1, 'fan_rpm': -1,
         'power_usage': -1,
         'voltage': 0.0,
+        'encoder_usage': None, 'decoder_usage': None,
+        'pcie_link_speed': None, 'pcie_link_width': None,
+        'pcie_max_link_speed': None, 'pcie_max_link_width': None,
         'vram_type': '', 'compute_units': '', 'rop_count': '', 'instruction_set': ''
     }
     
@@ -482,6 +534,20 @@ def get_gpu_stats_for_index(gpu_index):
             return None
 
     try:
+        for stat_name, filename in (
+            ('pcie_link_speed', 'current_link_speed'),
+            ('pcie_link_width', 'current_link_width'),
+            ('pcie_max_link_speed', 'max_link_speed'),
+            ('pcie_max_link_width', 'max_link_width'),
+        ):
+            try:
+                with open(os.path.join(card_path, filename), "r", encoding="utf-8") as f:
+                    value = f.read().strip()
+                if value:
+                    stats[stat_name] = value
+            except OSError:
+                pass
+
         # Determine vendor first
         vendor_id = ""
         vendor_file = f"{card_path}/vendor"
@@ -530,6 +596,34 @@ def get_gpu_stats_for_index(gpu_index):
                         stats['power_usage'] = parse_val(parts[9], -1)
                         if len(parts) >= 11:
                             stats['mem_busy'] = parse_val(parts[10], -1)
+                        try:
+                            engine_result = subprocess.run(
+                                [
+                                    "nvidia-smi", "-i", pci_addr,
+                                    "--query-gpu=utilization.encoder,utilization.decoder",
+                                    "--format=csv,noheader,nounits",
+                                ],
+                                capture_output=True,
+                                text=True,
+                                timeout=2,
+                                check=False,
+                            )
+                            if engine_result.returncode == 0:
+                                engine_values = engine_result.stdout.strip().split(",")
+                                if len(engine_values) >= 2:
+                                    for stat_name, value in zip(
+                                        ("encoder_usage", "decoder_usage"), engine_values
+                                    ):
+                                        value = value.strip()
+                                        if value.lower() not in ("", "n/a", "[n/a]", "not supported"):
+                                            try:
+                                                stats[stat_name] = max(
+                                                    0, min(100, int(float(value)))
+                                                )
+                                            except ValueError:
+                                                pass
+                        except (OSError, subprocess.TimeoutExpired):
+                            pass
                         return stats
 
         elif "0x8086" in vendor_id:
@@ -716,7 +810,11 @@ def get_gpu_stats_for_index(gpu_index):
                             except:
                                 pass
 
-            if stats['mem_total'] > 0 or stats['temp'] > 0 or stats['usage'] >= 0 or stats['clock_current'] > 0:
+            if (
+                stats['mem_total'] > 0 or stats['temp'] > 0
+                or stats['usage'] >= 0 or stats['clock_current'] > 0
+                or stats['pcie_link_speed'] or stats['pcie_link_width']
+            ):
                 return stats
 
         else:
@@ -870,12 +968,19 @@ def get_gpu_stats_for_index(gpu_index):
                                 break
                         except: pass
 
-            if stats['mem_total'] > 0 or stats['gtt_total'] > 0 or stats['temp'] > 0 or stats['usage'] >= 0 or stats['clock_current'] > 0:
+            if (
+                stats['mem_total'] > 0 or stats['gtt_total'] > 0
+                or stats['temp'] > 0 or stats['usage'] >= 0
+                or stats['clock_current'] > 0
+                or stats['pcie_link_speed'] or stats['pcie_link_width']
+            ):
                 return stats
     except Exception as e:
         print(f"Error reading sysfs for card {gpu_index}: {e}")
         pass
 
+    if stats['pcie_link_speed'] or stats['pcie_link_width']:
+        return stats
     return None
 
 

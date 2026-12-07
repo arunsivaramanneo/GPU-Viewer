@@ -27,6 +27,7 @@ gpu_viewer.py, so no extra subprocess calls are needed for most fields.
 import re
 import os
 import glob
+import ipaddress
 import subprocess
 import threading
 import shutil
@@ -1225,7 +1226,150 @@ def _parse_vulkan_video(results: dict) -> dict:
 
 
 _cpu_last_stat = [0, 0]  # [idle, total]
+_cpu_core_last_stats = {}
 _net_last_bytes = {}      # {iface: (rx_bytes, tx_bytes, timestamp)}
+_gateway_latency_lock = threading.Lock()
+_gateway_latency_state = {"value": None, "last_probe": 0.0, "running": False}
+
+
+def _read_cpu_stat_counters() -> dict[int, tuple[int, int]]:
+    """Return each logical CPU's (idle, total) counters from /proc/stat."""
+    counters = {}
+    with open("/proc/stat", "r", encoding="utf-8") as stat_file:
+        for line in stat_file:
+            fields = line.split()
+            if not fields or not re.fullmatch(r"cpu\d+", fields[0]):
+                continue
+            values = [int(value) for value in fields[1:]]
+            if len(values) < 4:
+                continue
+            cpu_index = int(fields[0][3:])
+            idle = values[3] + (values[4] if len(values) > 4 else 0)
+            counters[cpu_index] = (idle, sum(values))
+    return counters
+
+
+def get_realtime_cpu_core_stats() -> dict[int, dict[str, float | None]]:
+    """Return per-core utilization and available current/maximum clock rates."""
+    global _cpu_core_last_stats
+    try:
+        current_stats = _read_cpu_stat_counters()
+    except (OSError, ValueError):
+        return {}
+
+    readings = {}
+    for cpu_index, (idle, total) in current_stats.items():
+        previous = _cpu_core_last_stats.get(cpu_index)
+        if previous is None:
+            continue
+        previous_idle, previous_total = previous
+        total_delta = total - previous_total
+        idle_delta = idle - previous_idle
+        if total_delta <= 0 or idle_delta < 0:
+            continue
+
+        usage = max(0.0, min(100.0, (1 - idle_delta / total_delta) * 100))
+        cpu_dir = f"/sys/devices/system/cpu/cpu{cpu_index}/cpufreq"
+
+        def read_frequency(filename):
+            try:
+                with open(os.path.join(cpu_dir, filename), "r", encoding="utf-8") as f:
+                    return int(f.read().strip()) / 1000
+            except (OSError, ValueError):
+                return None
+
+        current_mhz = read_frequency("scaling_cur_freq")
+        if current_mhz is None:
+            current_mhz = read_frequency("cpuinfo_cur_freq")
+        max_mhz = read_frequency("scaling_max_freq")
+        if max_mhz is None:
+            max_mhz = read_frequency("cpuinfo_max_freq")
+        readings[cpu_index] = {
+            "usage": usage,
+            "current_mhz": current_mhz,
+            "max_mhz": max_mhz,
+        }
+
+    _cpu_core_last_stats = current_stats
+    return readings
+
+
+def _get_default_gateway() -> str | None:
+    """Return the system's configured IPv4 or IPv6 default gateway."""
+    try:
+        with open("/proc/net/route", "r", encoding="utf-8") as route_file:
+            next(route_file, None)
+            for line in route_file:
+                fields = line.split()
+                if len(fields) >= 4 and fields[1] == "00000000":
+                    if int(fields[3], 16) & 0x2:
+                        gateway = int(fields[2], 16)
+                        return str(ipaddress.IPv4Address(gateway.to_bytes(4, "little")))
+    except (OSError, ValueError):
+        pass
+
+    try:
+        with open("/proc/net/ipv6_route", "r", encoding="utf-8") as route_file:
+            for line in route_file:
+                fields = line.split()
+                if (
+                    len(fields) >= 10
+                    and fields[0] == "0" * 32
+                    and fields[1] == "00"
+                    and int(fields[8], 16) & 0x1
+                ):
+                    return str(ipaddress.IPv6Address(bytes.fromhex(fields[4])))
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def _parse_ping_latency(output: str) -> float | None:
+    match = re.search(r"time[=<]\s*([0-9.]+)\s*ms", output)
+    return float(match.group(1)) if match else None
+
+
+def _probe_default_gateway_latency():
+    gateway = _get_default_gateway()
+    latency = None
+    if gateway:
+        command = ["ping", "-n", "-c", "1", "-W", "1", gateway]
+        if ipaddress.ip_address(gateway).version == 6:
+            command.insert(1, "-6")
+        try:
+            result = subprocess.run(
+                command,
+                capture_output=True,
+                text=True,
+                timeout=2,
+                check=False,
+            )
+            if result.returncode == 0:
+                latency = _parse_ping_latency(result.stdout)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+
+    with _gateway_latency_lock:
+        _gateway_latency_state["value"] = latency
+        _gateway_latency_state["running"] = False
+
+
+def get_realtime_gateway_latency() -> float | None:
+    """Return cached default-gateway latency and refresh it at most every 5 seconds."""
+    import time
+
+    now = time.monotonic()
+    with _gateway_latency_lock:
+        if (
+            not _gateway_latency_state["running"]
+            and now - _gateway_latency_state["last_probe"] >= 5
+        ):
+            _gateway_latency_state["last_probe"] = now
+            _gateway_latency_state["running"] = True
+            threading.Thread(
+                target=_probe_default_gateway_latency, daemon=True
+            ).start()
+        return _gateway_latency_state["value"]
 
 
 def get_realtime_net_speed() -> tuple[float, float]:

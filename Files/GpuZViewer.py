@@ -44,6 +44,8 @@ from SummaryViewer import (
     get_realtime_ram_usage,
     get_realtime_swap_usage,
     get_realtime_net_speed,
+    get_realtime_cpu_core_stats,
+    get_realtime_gateway_latency,
 )
 
 
@@ -2135,33 +2137,56 @@ class GpuZView(Gtk.Box):
     #    content.append(heading)
 
         self._sensor_metric_sections = {}
-        for section_key, title, metric_keys in (
+        for section_key, title, metric_keys, icon_path, fallback_icon_name in (
             (
                 "gpu",
                 "GPU Stats",
                 {
                     "usage", "temperature", "vram_used", "gpu_clock", "vram_clock",
                     "hotspot", "memory_bus", "gtt_used", "power", "fan", "voltage",
+                    "gpu_encoder", "gpu_decoder", "gpu_pcie",
                 },
+                self._resolve_image_path("GPU_Viewer.png"),
+                "video-display-symbolic",
             ),
             (
                 "cpu",
                 "CPU, RAM & Swap Stats",
-                {"cpu_usage", "cpu_temperature", "ram_usage", "swap_usage"},
+                {"cpu_cores", "cpu_temperature", "ram_usage", "swap_usage"},
+                None,
+                "computer-symbolic",
             ),
-            ("network", "Network Stats", {"net_down", "net_up"}),
+            (
+                "network",
+                "Network Stats",
+                {"net_down", "net_up", "net_latency"},
+                None,
+                "network-wired-symbolic",
+            ),
         ):
             section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
             section.append(
                 self._build_section_heading_row(
-                    title, "gpuz-sensor-group-heading"
+                    title,
+                    "gpuz-sensor-group-heading",
+                    icon_path=icon_path,
+                    fallback_icon_name=fallback_icon_name,
                 )
             )
+
+            featured_flow = None
+            if section_key == "cpu":
+                featured_flow = Gtk.FlowBox()
+                featured_flow.set_selection_mode(Gtk.SelectionMode.NONE)
+                featured_flow.set_homogeneous(True)
+                featured_flow.set_min_children_per_line(1)
+                featured_flow.set_max_children_per_line(1)
+                section.append(featured_flow)
 
             flow = Gtk.FlowBox()
             flow.set_selection_mode(Gtk.SelectionMode.NONE)
             flow.set_homogeneous(True)
-            flow.set_min_children_per_line(1)
+            flow.set_min_children_per_line(3)
             flow.set_max_children_per_line(3)
             flow.set_row_spacing(8)
             flow.set_column_spacing(8)
@@ -2178,6 +2203,8 @@ class GpuZView(Gtk.Box):
             self._sensor_metric_sections[section_key] = {
                 "flow": flow,
                 "cards": {},
+                "featured_flow": featured_flow,
+                "featured_cards": {},
                 "empty_label": empty_label,
                 "metric_keys": metric_keys,
             }
@@ -2269,9 +2296,11 @@ class GpuZView(Gtk.Box):
         # System telemetry
         cpu_usage_str = get_realtime_cpu_usage()
         cpu_temp_val = get_realtime_cpu_temp()
+        cpu_core_stats = get_realtime_cpu_core_stats()
         ram_usage_str = get_realtime_ram_usage()
         swap_usage = get_realtime_swap_usage()
         net_down_mbps, net_up_mbps = get_realtime_net_speed()
+        gateway_latency_ms = get_realtime_gateway_latency()
         sensor_metrics = self._get_sensor_metric_readings(
             stats,
             cpu_usage_str,
@@ -2280,14 +2309,40 @@ class GpuZView(Gtk.Box):
             swap_usage,
             net_down_mbps,
             net_up_mbps,
+            cpu_core_stats,
+            gateway_latency_ms,
         )
         if hasattr(self, "_sensor_metric_sections"):
-            for section in self._sensor_metric_sections.values():
+            for section_key, section in self._sensor_metric_sections.items():
                 section_metrics = {
                     key: metric
                     for key, metric in sensor_metrics.items()
                     if key in section["metric_keys"]
                 }
+                if section_key == "cpu":
+                    featured_metrics = {
+                        "cpu_cores": section_metrics["cpu_cores"]
+                    } if "cpu_cores" in section_metrics else {}
+                    regular_metrics = {
+                        key: metric for key, metric in section_metrics.items()
+                        if key != "cpu_cores"
+                    }
+                    self._update_live_metric_cards(
+                        section["featured_flow"],
+                        section["featured_cards"],
+                        None,
+                        featured_metrics,
+                        card_class="gpuz-sensor-metric-card",
+                    )
+                    self._update_live_metric_cards(
+                        section["flow"],
+                        section["cards"],
+                        section["empty_label"],
+                        regular_metrics,
+                        card_class="gpuz-sensor-metric-card",
+                    )
+                    section["empty_label"].set_visible(not section_metrics)
+                    continue
                 self._update_live_metric_cards(
                     section["flow"],
                     section["cards"],
@@ -3183,6 +3238,54 @@ class GpuZView(Gtk.Box):
                 min(float(voltage) / 2 * 100, 100),
             )
 
+        for stat_key, metric_key, title in (
+            ("encoder_usage", "gpu_encoder", "Video Encoder"),
+            ("decoder_usage", "gpu_decoder", "Video Decoder"),
+        ):
+            engine_usage = stats.get(stat_key)
+            if engine_usage is not None and engine_usage >= 0:
+                add(
+                    metric_key,
+                    title,
+                    f"{engine_usage:g} %",
+                    "",
+                    "usage",
+                    min(float(engine_usage), 100),
+                )
+
+        link_speed = stats.get("pcie_link_speed")
+        link_width = stats.get("pcie_link_width")
+        if link_speed or link_width:
+            current_link = " ".join(
+                value for value in (
+                    str(link_speed).strip() if link_speed else "",
+                    f"x{link_width}" if link_width else "",
+                ) if value
+            )
+            max_speed = stats.get("pcie_max_link_speed")
+            max_width = stats.get("pcie_max_link_width")
+            max_link = " ".join(
+                value for value in (
+                    str(max_speed).strip() if max_speed else "",
+                    f"x{max_width}" if max_width else "",
+                ) if value
+            )
+            current_rate = re.search(r"([0-9]+(?:\.[0-9]+)?)\s*GT/s", current_link, re.I)
+            maximum_rate = re.search(r"([0-9]+(?:\.[0-9]+)?)\s*GT/s", max_link, re.I)
+            graph_value = None
+            if current_rate:
+                max_gt_s = float(maximum_rate.group(1)) if maximum_rate else float(current_rate.group(1))
+                if max_gt_s > 0:
+                    graph_value = min(float(current_rate.group(1)) / max_gt_s * 100, 100)
+            add(
+                "gpu_pcie",
+                "PCIe Link",
+                current_link,
+                f"Maximum {max_link} · sampled each refresh" if max_link else "Sampled each refresh",
+                "clock",
+                graph_value,
+            )
+
         return metrics
 
     @staticmethod
@@ -3199,6 +3302,8 @@ class GpuZView(Gtk.Box):
         swap_usage: str,
         net_down_mbps: float,
         net_up_mbps: float,
+        cpu_core_stats: dict | None = None,
+        gateway_latency_ms: float | None = None,
     ) -> dict:
         metrics = GpuZView._get_gpu_sensor_metric_readings(stats)
 
@@ -3207,15 +3312,6 @@ class GpuZView(Gtk.Box):
             return float(match.group(1)) if match else None
 
         cpu_percent = percent_from_text(cpu_usage)
-        if cpu_percent is not None:
-            cpu_detail = str(cpu_usage).split("(", 1)[0].strip()
-            metrics["cpu_usage"] = {
-                "title": "CPU Usage",
-                "value": f"{cpu_percent:g} %",
-                "detail": cpu_detail,
-                "gauge_type": "cpu",
-                "graph_value": min(cpu_percent, 100),
-            }
 
         if cpu_temp is not None and cpu_temp > 0:
             metrics["cpu_temperature"] = {
@@ -3224,6 +3320,48 @@ class GpuZView(Gtk.Box):
                 "detail": "",
                 "gauge_type": "cpu_temp",
                 "graph_value": min(float(cpu_temp) / 110 * 100, 100),
+            }
+
+        core_readings = []
+        for core_index, core_stats in sorted((cpu_core_stats or {}).items()):
+            core_usage = core_stats.get("usage")
+            if core_usage is None or core_usage < 0:
+                continue
+            current_mhz = core_stats.get("current_mhz")
+            max_mhz = core_stats.get("max_mhz")
+            clock_detail = ""
+            if current_mhz is not None:
+                clock_detail = f"{current_mhz / 1000:.2f} GHz"
+                if max_mhz is not None:
+                    clock_detail += f" / {max_mhz / 1000:.2f} GHz max"
+            core_readings.append({
+                "index": core_index,
+                "usage": core_usage,
+                "clock": clock_detail,
+            })
+        if core_readings or cpu_percent is not None:
+            core_count = (
+                "1 core" if len(core_readings) == 1
+                else f"{len(core_readings)} cores"
+            )
+            value_parts = []
+            if cpu_percent is not None:
+                value_parts.append(f"Overall {cpu_percent:g}%")
+            if core_readings:
+                value_parts.append(core_count)
+            metrics["cpu_cores"] = {
+                "title": "CPU Usage",
+                "value": " · ".join(value_parts),
+                "detail": (
+                    "Colored lines show per-core history"
+                    if core_readings else "Per-core readings unavailable"
+                ),
+                "gauge_type": "cpu_cores",
+                "graph_value": None,
+                "series": {
+                    core["index"]: core["usage"] for core in core_readings
+                },
+                "cores": core_readings,
             }
 
         ram_percent = percent_from_text(ram_usage)
@@ -3265,13 +3403,28 @@ class GpuZView(Gtk.Box):
                     "graph_value": min(float(speed) / 1000 * 100, 100),
                 }
 
+        if gateway_latency_ms is not None and gateway_latency_ms >= 0:
+            metrics["net_latency"] = {
+                "title": "Gateway Latency",
+                "value": f"{gateway_latency_ms:g} ms",
+                "detail": "Default gateway",
+                "gauge_type": "net_down",
+                "graph_value": min(float(gateway_latency_ms) / 200 * 100, 100),
+            }
+
         metric_order = (
             "usage", "temperature", "vram_used", "gpu_clock", "vram_clock",
             "hotspot", "memory_bus", "gtt_used", "power", "fan", "voltage",
-            "cpu_usage", "cpu_temperature", "ram_usage", "swap_usage",
-            "net_down", "net_up",
+            "gpu_encoder", "gpu_decoder", "gpu_pcie", "cpu_cores",
+            "cpu_temperature", "ram_usage", "swap_usage",
+            "net_down", "net_up", "net_latency",
         )
-        return {key: metrics[key] for key in metric_order if key in metrics}
+        metric_positions = {key: index for index, key in enumerate(metric_order)}
+
+        return dict(sorted(
+            metrics.items(),
+            key=lambda item: metric_positions[item[0]],
+        ))
 
     def _add_live_metric_card(
         self, flow, cards, key: str, metric: dict, card_class: str
@@ -3289,7 +3442,10 @@ class GpuZView(Gtk.Box):
         detail_label = Gtk.Label(label="")
         detail_label.set_xalign(0)
         detail_label.add_css_class("gpuz-summary-health-detail")
-        sparkline = SparklineWidget(width=220, height=28, gauge_type=metric["gauge_type"])
+        sparkline_height = 48 if key == "cpu_cores" else 28
+        sparkline = SparklineWidget(
+            width=220, height=sparkline_height, gauge_type=metric["gauge_type"]
+        )
         sparkline.set_hexpand(True)
         sparkline.set_margin_top(2)
         sparkline.set_visible(False)
@@ -3298,13 +3454,25 @@ class GpuZView(Gtk.Box):
         card.append(value_label)
         card.append(detail_label)
         card.append(sparkline)
+        core_flow = None
+        if key == "cpu_cores":
+            core_flow = Gtk.FlowBox()
+            core_flow.set_selection_mode(Gtk.SelectionMode.NONE)
+            core_flow.set_homogeneous(True)
+            core_flow.set_min_children_per_line(2)
+            core_flow.set_max_children_per_line(4)
+            core_flow.set_row_spacing(4)
+            core_flow.set_column_spacing(8)
+            card.append(core_flow)
 
         metric_order = (
             "usage", "temperature", "vram_used", "gpu_clock", "vram_clock",
             "hotspot", "memory_bus", "gtt_used", "power", "fan", "voltage",
-            "cpu_usage", "cpu_temperature", "ram_usage", "swap_usage",
-            "net_down", "net_up",
+            "gpu_encoder", "gpu_decoder", "gpu_pcie", "cpu_cores",
+            "cpu_temperature", "ram_usage", "swap_usage",
+            "net_down", "net_up", "net_latency",
         )
+
         position = sum(
             1
             for existing_key in cards
@@ -3328,9 +3496,12 @@ class GpuZView(Gtk.Box):
 
         cards[key] = {
             "widget": card,
+            "title": title_label,
             "value": value_label,
             "detail": detail_label,
             "sparkline": sparkline,
+            "core_flow": core_flow,
+            "core_labels": {},
             "tooltip_state": tooltip_state,
         }
 
@@ -3338,6 +3509,9 @@ class GpuZView(Gtk.Box):
     def _sensor_metric_tooltip(key: str, metric: dict) -> str:
         descriptions = {
             "usage": "GPU workload currently in use.",
+            "gpu_encoder": "Current GPU video encoder utilization.",
+            "gpu_decoder": "Current GPU video decoder utilization.",
+            "gpu_pcie": "Current PCIe link speed and width, sampled each refresh.",
             "temperature": "Current GPU core temperature.",
             "vram_used": "Dedicated video memory currently in use.",
             "gpu_clock": "Current GPU core clock frequency.",
@@ -3349,11 +3523,13 @@ class GpuZView(Gtk.Box):
             "fan": "Reported GPU fan speed.",
             "voltage": "Current GPU core voltage.",
             "cpu_usage": "Current processor utilization.",
+            "cpu_cores": "Current utilization and clock speed for each CPU core.",
             "cpu_temperature": "Current CPU temperature.",
             "ram_usage": "System memory currently in use.",
             "swap_usage": "Swap space currently in use.",
             "net_down": "Current network download rate.",
             "net_up": "Current network upload rate.",
+            "net_latency": "Round-trip latency to the default network gateway.",
         }
         reading = metric["value"]
         if metric["detail"]:
@@ -3371,22 +3547,55 @@ class GpuZView(Gtk.Box):
 
             card = cards[key]
             card["widget"].set_visible(True)
+            if key == "cpu_cores":
+                card["value"].set_label(metric["value"])
+                card["detail"].set_label(metric["detail"])
+                core_ids = {core["index"] for core in metric["cores"]}
+                if core_ids != set(card["core_labels"]):
+                    child = card["core_flow"].get_first_child()
+                    while child is not None:
+                        next_child = child.get_next_sibling()
+                        card["core_flow"].remove(child)
+                        child = next_child
+                    card["core_labels"].clear()
+                    for core in metric["cores"]:
+                        label = Gtk.Label()
+                        label.set_xalign(0)
+                        label.set_hexpand(True)
+                        card["core_flow"].append(label)
+                        card["core_labels"][core["index"]] = label
+                for core in metric["cores"]:
+                    color = SparklineWidget.series_color(core["index"])
+                    label = card["core_labels"][core["index"]]
+                    clock = f" · {core['clock']}" if core["clock"] else ""
+                    label.set_markup(
+                        f'<span foreground="{color}">●</span> '
+                        f'Core {core["index"]}: {core["usage"]:g}%{clock}'
+                    )
+                card["core_flow"].set_visible(bool(metric["cores"]))
             if card_class == "gpuz-sensor-metric-card":
                 card["tooltip_state"]["text"] = self._sensor_metric_tooltip(
                     key, metric
                 )
             self._set_live_label(card, "value", metric["value"])
             self._set_live_label(card, "detail", metric["detail"])
-            graph_value = metric["graph_value"]
-            card["sparkline"].set_visible(graph_value is not None)
-            if graph_value is not None:
-                card["sparkline"].push_value(graph_value)
+            if key == "cpu_cores":
+                has_core_series = bool(metric["series"])
+                card["sparkline"].set_visible(has_core_series)
+                if has_core_series:
+                    card["sparkline"].push_series_values(metric["series"])
+            else:
+                graph_value = metric["graph_value"]
+                card["sparkline"].set_visible(graph_value is not None)
+                if graph_value is not None:
+                    card["sparkline"].push_value(graph_value)
 
         for key, card in cards.items():
             if key not in metrics:
                 card["widget"].set_visible(False)
 
-        empty_label.set_visible(not metrics)
+        if empty_label is not None:
+            empty_label.set_visible(not metrics)
 
     def _update_summary_health_metrics(self, stats: dict):
         if not hasattr(self, "_summary_health_flow"):
