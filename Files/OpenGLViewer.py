@@ -169,7 +169,8 @@ def _resolve_image_path(filename):
 
 
 def get_gpuz_vendor_logo_pixbuf(renderer):
-    """Return a 38x38 vendor logo pixbuf matching GpuZViewer's header style."""
+    """Return a 2x vendor logo pixbuf for a 38x38 header slot."""
+    logo_size = 38
     text = (renderer or "").lower()
     if "llvm" in text or "llvmpipe" in text:
         filename = os.path.basename(const.LLVM_LOGO_SVG)
@@ -189,7 +190,9 @@ def get_gpuz_vendor_logo_pixbuf(renderer):
     path = _resolve_image_path(filename)
     if path:
         try:
-            return GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 38, 38, True)
+            return GdkPixbuf.Pixbuf.new_from_file_at_scale(
+                path, logo_size * 2, logo_size * 2, True
+            )
         except Exception:
             pass
     return None
@@ -721,7 +724,7 @@ def OpenGL(self, tab):
             gpu_subtitle_label.set_text("  •  ".join(subtitle_parts))
             gpu_subtitle_label.set_visible(bool(subtitle_parts))
 
-            gpu_logo.set_pixbuf(
+            gpu_logo.set_from_pixbuf(
                 get_gpuz_vendor_logo_pixbuf(renderer) or getLogo(renderer)
             )
             device_root = ExpandDataObject3(device["label"], pixbuf, "")
@@ -734,7 +737,7 @@ def OpenGL(self, tab):
             gpu_name_label.set_text("No EGL GPUs detected")
             gpu_subtitle_label.set_text("")
             gpu_subtitle_label.set_visible(False)
-            gpu_logo.set_pixbuf(pixbuf)
+            gpu_logo.set_from_pixbuf(pixbuf)
             egl_root.children.append(
                 ExpandDataObject3("No EGL GPU details available", pixbuf, "")
             )
@@ -2044,9 +2047,9 @@ def OpenGL(self, tab):
         get_gpuz_vendor_logo_pixbuf("")
         or GdkPixbuf.Pixbuf.new_from_file_at_size(const.APP_LOGO_PNG, 38, 38)
     )
-    gpu_logo = Gtk.Picture.new_for_pixbuf(gpu_logo_pixbuf)
-    gpu_logo.set_content_fit(Gtk.ContentFit.CONTAIN)
-    gpu_logo.set_size_request(38, 38)
+    gpu_logo = Gtk.Image()
+    gpu_logo.set_from_pixbuf(gpu_logo_pixbuf)
+    gpu_logo.set_pixel_size(38)
     gpu_logo.set_valign(Gtk.Align.CENTER)
 
     gpu_name_label = Gtk.Label.new("Detecting EGL device...")

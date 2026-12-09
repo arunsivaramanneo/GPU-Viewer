@@ -2588,10 +2588,8 @@ class GpuZView(Gtk.Box):
         bar.set_margin_top(8 if compact_summary else 16)
         bar.set_margin_bottom(2 if compact_summary else 8)
 
-        self.gpu_selector_logo = Gtk.Picture()
-        self.gpu_selector_logo.set_content_fit(Gtk.ContentFit.CONTAIN)
-        self.gpu_selector_logo.set_size_request(38, 38)
-        self.gpu_selector_logo.set_can_shrink(True)
+        self.gpu_selector_logo = Gtk.Image()
+        self.gpu_selector_logo.set_pixel_size(38)
         self.gpu_selector_logo.set_valign(Gtk.Align.CENTER)
         bar.append(self.gpu_selector_logo)
 
@@ -3654,7 +3652,7 @@ class GpuZView(Gtk.Box):
         from Common import getGpuImage
 
         pixbuf = get_gpuz_vendor_logo_pixbuf(gpu_name) or getGpuImage(gpu_name)
-        self.gpu_selector_logo.set_pixbuf(pixbuf)
+        self.gpu_selector_logo.set_from_pixbuf(pixbuf)
 
     # -----------------------------------------------------------------------
     # Sensor Polling Loop

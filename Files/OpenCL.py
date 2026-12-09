@@ -170,7 +170,7 @@ def openCL(self, tab, preloaded_platforms=None):
         
             gpu_image = get_gpuz_vendor_logo_pixbuf(selected.get_string()) or getGpuImage(selected.get_string())
             if gpu_image is not None and image_renderer is not None:
-                image_renderer.set_pixbuf(gpu_image)
+                image_renderer.set_from_pixbuf(gpu_image)
 
 
     def getDeviceNames(value):
@@ -756,12 +756,12 @@ def openCL(self, tab, preloaded_platforms=None):
 
     gpu_image = (
         get_gpuz_vendor_logo_pixbuf("")
-        or GdkPixbuf.Pixbuf.new_from_file_at_size(const.APP_LOGO_PNG, 38, 38)
+        or GdkPixbuf.Pixbuf.new_from_file_at_size(const.APP_LOGO_PNG, 76, 76)
     )
-    image_renderer = Gtk.Picture.new_for_pixbuf(gpu_image)
-    image_renderer.set_content_fit(Gtk.ContentFit.CONTAIN)
-    image_renderer.set_size_request(38, 38)
-    image_renderer.set_valign(Gtk.Align.CENTER)
+    image_renderer = Gtk.Image()
+    image_renderer.set_from_pixbuf(gpu_image)
+    image_renderer.set_pixel_size(38)
+    image_renderer.set_valign(Gtk.Align.END)
     h_box.append(image_renderer)
 
     platform_list = Gtk.StringList()

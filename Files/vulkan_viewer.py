@@ -1390,7 +1390,7 @@ def create_vulkan_tab_content(self):
 
         gpu_image = get_gpuz_vendor_logo_pixbuf(gpu_list[idx]) or getGpuImage(gpu_list[idx])
         if gpu_image is not None:
-            image_renderer.set_pixbuf(gpu_image)
+            image_renderer.set_from_pixbuf(gpu_image)
 
         subtitle_text = extract_vulkan_header_subtitle(get_vulkaninfo_content(), text)
         gpu_subtitle_label.set_text(subtitle_text)
@@ -1417,12 +1417,12 @@ def create_vulkan_tab_content(self):
     # Initial GPU Logo setup (left of the dropdown)
     gpu_logo_pixbuf = (
         get_gpuz_vendor_logo_pixbuf("")
-        or GdkPixbuf.Pixbuf.new_from_file_at_size(const.APP_LOGO_PNG, 38, 38)
+        or GdkPixbuf.Pixbuf.new_from_file_at_size(const.APP_LOGO_PNG, 76, 76)
     )
-    image_renderer = Gtk.Picture.new_for_pixbuf(gpu_logo_pixbuf)
-    image_renderer.set_content_fit(Gtk.ContentFit.CONTAIN)
-    image_renderer.set_size_request(38, 38)
-    image_renderer.set_valign(Gtk.Align.CENTER)
+    image_renderer = Gtk.Image()
+    image_renderer.set_from_pixbuf(gpu_logo_pixbuf)
+    image_renderer.set_pixel_size(38)
+    image_renderer.set_valign(Gtk.Align.START)
     h_box.append(image_renderer)
 
     # Create a list with some dummy device names
