@@ -29,6 +29,7 @@ import os
 import re
 import glob
 import threading
+import time
 import gi
 
 gi.require_version("Gtk", "4.0")
@@ -366,13 +367,13 @@ def get_gpuz_css(is_dark: bool = True) -> str:
     box-shadow: 0 4px 12px rgba(245, 194, 17, 0.30);
 }
 
-.gpuz-api-overview-card-vdpau {
+.gpuz-api-overview-card-vulkan_video {
     border-color: rgba(45, 212, 191, 0.50);
     border-left-color: #2dd4bf;
     background-color: #1b2b2b;
 }
 
-.gpuz-api-overview-card-vdpau:hover {
+.gpuz-api-overview-card-vulkan_video:hover {
     border-color: rgba(45, 212, 191, 0.82);
     background-color: #203535;
     box-shadow: 0 4px 12px rgba(45, 212, 191, 0.28);
@@ -642,13 +643,13 @@ def get_gpuz_css(is_dark: bool = True) -> str:
     box-shadow: 0 4px 12px rgba(181, 137, 0, 0.24);
 }
 
-.gpuz-api-overview-card-vdpau {
+.gpuz-api-overview-card-vulkan_video {
     border-color: rgba(13, 148, 136, 0.38);
     border-left-color: #0d9488;
     background-color: #f0fdfa;
 }
 
-.gpuz-api-overview-card-vdpau:hover {
+.gpuz-api-overview-card-vulkan_video:hover {
     border-color: rgba(13, 148, 136, 0.68);
     background-color: #e6fffb;
     box-shadow: 0 4px 12px rgba(13, 148, 136, 0.18);
@@ -890,6 +891,57 @@ def _clean_version(ver_str: str) -> str:
     return s if s else "—"
 
 
+def _get_enabled_display_gpu_indices(drm_root: str = "/sys/class/drm") -> set[int]:
+    """Return DRM card indices with an enabled display connector."""
+    active_indices = set()
+    connector_paths = glob.glob(os.path.join(drm_root, "card[0-9]*-*", "enabled"))
+    for connector_path in connector_paths:
+        connector_name = os.path.basename(os.path.dirname(connector_path))
+        match = re.match(r"card(\d+)-", connector_name)
+        if not match:
+            continue
+        try:
+            with open(connector_path, "r", encoding="utf-8") as connector_file:
+                if connector_file.read().strip().lower() == "enabled":
+                    active_indices.add(int(match.group(1)))
+        except OSError:
+            continue
+    return active_indices
+
+
+def _prioritize_display_gpus(gpus: list, active_indices: set[int]) -> list:
+    """Move GPUs driving an enabled display ahead of other detected GPUs."""
+    if not active_indices:
+        return list(gpus)
+
+    active = []
+    idle = []
+    for gpu in gpus:
+        is_drm_gpu = re.fullmatch(r"card\d+", gpu.get("card_name", "")) is not None
+        if is_drm_gpu and gpu.get("card_index") in active_indices:
+            active.append(gpu)
+        else:
+            idle.append(gpu)
+    return active + idle if active else list(gpus)
+
+
+def _find_gpu_index(gpus: list, target: dict) -> int | None:
+    """Find a GPU's current list position by its stable DRM identity."""
+    if not target:
+        return None
+    target_name = target.get("card_name")
+    if target_name:
+        for index, gpu in enumerate(gpus):
+            if gpu.get("card_name") == target_name:
+                return index
+    target_card_index = target.get("card_index")
+    if target_card_index is not None:
+        for index, gpu in enumerate(gpus):
+            if gpu.get("card_index") == target_card_index:
+                return index
+    return None
+
+
 class GpuZView(Gtk.Box):
     """
     Main GPU-Z Style container widget.
@@ -911,6 +963,8 @@ class GpuZView(Gtk.Box):
         self.embedded = embedded
         self.sensor_only = sensor_only
         self.selected_gpu_idx = 0
+        self._last_display_gpu_check = 0.0
+        self._updating_gpu_order = False
         self.sensor_timer_id = 0
         self._css_provider = None
         self.header_bar = None
@@ -963,12 +1017,24 @@ class GpuZView(Gtk.Box):
         self.apply_theme()
 
         # Extract GPUs
-        self.gpus = self._extract_gpu_list()
+        self.gpus = _prioritize_display_gpus(
+            self._extract_gpu_list(),
+            _get_enabled_display_gpu_indices(),
+        )
         if sensor_only:
             summary_view = getattr(self.app, "summary_gpuz_view", None)
-            summary_idx = getattr(summary_view, "selected_gpu_idx", 0)
-            if summary_idx < len(self.gpus):
+            summary_gpu = (
+                summary_view._get_current_gpu()
+                if summary_view is not None and hasattr(summary_view, "_get_current_gpu")
+                else {}
+            )
+            summary_idx = _find_gpu_index(self.gpus, summary_gpu)
+            if summary_idx is not None:
                 self.selected_gpu_idx = summary_idx
+            else:
+                summary_idx = getattr(summary_view, "selected_gpu_idx", 0)
+                if summary_idx < len(self.gpus):
+                    self.selected_gpu_idx = summary_idx
 
         if sensor_only:
             self.gpu_selector_bar = self._build_gpu_selector_bar()
@@ -1480,8 +1546,8 @@ class GpuZView(Gtk.Box):
         """Regenerate the Graphics Card metrics sheet for the selected GPU.
 
         Shows live API version data and GPU hardware metrics instead of a
-        static database lookup — covering Vulkan, OpenGL, EGL, OpenCL,
-        VDPAU and GPU hardware stats.
+        static database lookup — covering Vulkan, Vulkan Video, OpenGL,
+        EGL, OpenCL and GPU hardware stats.
         """
         # Clear previous children
         child = self.card_content_box.get_first_child()
@@ -1505,7 +1571,6 @@ class GpuZView(Gtk.Box):
         vk_video_data = self.summary_data.get("vulkan_video", {}) or {}
         gl_data   = self.summary_data.get("opengl",       {})
         cl_data   = self.summary_data.get("opencl",       {})
-        vdpau_data = self.summary_data.get("vdpau",       {})
 
         # ── Pre-compute API Capabilities & Devices ──────────────────────
         # OpenCL matching
@@ -1562,7 +1627,6 @@ class GpuZView(Gtk.Box):
         has_opengl       = bool(gl_data.get("version")) or gl_data.get("supported", False)
         has_egl          = bool(gl_data.get("egl_version")) or gl_data.get("egl_count", 0) > 0
         has_opencl       = has_gpu_opencl
-        has_vdpau        = vdpau_data.get("supported", False)
         has_raytracing   = bool(has_rt)
         has_mesh_shaders = bool(has_mesh)
         if hasattr(self, "_api_overview_labels"):
@@ -1694,7 +1758,6 @@ class GpuZView(Gtk.Box):
                 ("OpenGL",        has_opengl),
                 ("EGL",           has_egl),
                 ("OpenCL",        has_opencl),
-                ("VDPAU",         has_vdpau),
                 ("Ray Tracing",   has_raytracing),
                 ("Mesh Shaders",  has_mesh_shaders),
             ]
@@ -1855,7 +1918,7 @@ class GpuZView(Gtk.Box):
         # ── Vulkan Video ──────────────────────────────────────────────
         vk_video_frame = _make_section(
             "Vulkan Video",
-            const.VULKAN_PNG,
+            const.VULKAN_VIDEO_PNG,
             fallback_icon_name="video-display-symbolic",
             nav_actions=[("Open Vulkan →", "page1")] if has_vulkan_video else [],
         )
@@ -1970,23 +2033,6 @@ class GpuZView(Gtk.Box):
                 _populate_cl_device(cl_frame, empty_plat, empty_dev, cl_plat_cnt)
         _apply_unsupported_state(cl_frame, has_opencl, "OpenCL")
         _append_api_section(cl_frame)
-
-        # ── VDPAU ─────────────────────────────────────────────────────
-        vdpau_frame = _make_section(
-            "VDPAU", const.VDPAU_CL_PNG,
-            fallback_icon_name="media-playback-start-symbolic",
-            nav_actions=[("Open VDPAU →", "vdpau_page")]
-            if has_vdpau else [],
-        )
-        vdpau_supported = "Yes" if vdpau_data.get("supported") else "No"
-        vdpau_api  = vdpau_data.get("api_version", "—")
-        vdpau_rend = vdpau_data.get("renderer", "—")
-        if has_vdpau:
-            _add_row(vdpau_frame,
-                     ("Supported", vdpau_supported), ("API Version", vdpau_api),
-                     ("Renderer", vdpau_rend))
-        _apply_unsupported_state(vdpau_frame, has_vdpau, "VDPAU")
-        _append_api_section(vdpau_frame)
 
     def _make_field_frame(self, label: str, value: str, live_key: str = None, registry: dict = None) -> Gtk.Frame:
         """Create a Classic GTK Frame with the field name embedded in the upper border
@@ -2660,7 +2706,7 @@ class GpuZView(Gtk.Box):
             ("vulkan", "Vulkan Overview", "Vulkan.png"),
             ("opengl", "OpenGL / OpenGL ES / EGL Overview", "OpenGL.png"),
             ("opencl", "OpenCL Overview", "OpenCL.svg"),
-            ("vdpau", "VDPAU Overview", "vdpauinfo.png"),
+            ("vulkan_video", "Vulkan Video Overview", "Vulkan-Video.png"),
         )
         for group_key, title, logo_filename in group_titles:
             section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
@@ -2750,7 +2796,6 @@ class GpuZView(Gtk.Box):
         video_data = self.summary_data.get("vulkan_video", {}) or {}
         gl_data = self.summary_data.get("opengl", {}) or {}
         cl_data = self.summary_data.get("opencl", {}) or {}
-        vdpau_data = self.summary_data.get("vdpau", {}) or {}
         gpu = self._get_current_gpu()
         vk_dev = self._get_vulkan_device(
             gpu.get("vendor_id", ""), gpu.get("device_id", "")
@@ -2810,16 +2855,6 @@ class GpuZView(Gtk.Box):
             decode_profiles or encode_profiles or video_data.get("profiles")
             or video_data.get("supported")
         )
-        video_profile_details = []
-        if decode_profiles:
-            video_profile_details.append(
-                f"Decode Profiles: {', '.join(decode_profiles)}"
-            )
-        if encode_profiles:
-            video_profile_details.append(
-                f"Encode Profiles: {', '.join(encode_profiles)}"
-            )
-
         gl_version = gl_data.get("version") or ""
         egl_version = gl_data.get("egl_version") or ""
         es_version = gl_data.get("es_version") or ""
@@ -2907,8 +2942,25 @@ class GpuZView(Gtk.Box):
                 ),
                 metric("memory_1", "Memory & Specs", "—"),
             ]
-        vdpau_version = _clean_version(vdpau_data.get("api_version", ""))
-        vdpau_supported = bool(vdpau_data.get("supported"))
+        video_decode_counts = vk_dev.get("video_decode_profile_counts", {}) or {}
+        video_encode_counts = vk_dev.get("video_encode_profile_counts", {}) or {}
+        all_video_profiles = (
+            vk_dev.get("video_profiles", [])
+            or video_data.get("profiles", [])
+        )
+        video_profile_detail = (
+            f"Profiles: {', '.join(all_video_profiles)}"
+            if all_video_profiles else ""
+        )
+        def video_profile_card_value(profiles):
+            return ", ".join(profiles) if profiles else "Not detected"
+
+        def video_profile_card_detail(profiles, counts):
+            return "\n".join(
+                f"{profile}: {counts[profile]} profile(s)"
+                for profile in profiles
+                if counts.get(profile)
+            )
         vk_version_details = []
         instance_version = _clean_version(vk_data.get("instance_version", ""))
         conformance_version = (vk_dev.get("conformance_version") or "").strip()
@@ -2983,13 +3035,11 @@ class GpuZView(Gtk.Box):
                     ),
                 ),
                 metric(
-                    "features_video", "Features & Vulkan Video",
+                    "features", "Features",
                     f"Ray Tracing: {'Supported' if has_ray_tracing else 'Not detected'}",
                     "\n".join(
                         value for value in (
                             f"Mesh Shaders: {'Supported' if has_mesh_shader else 'Not detected'}",
-                            f"Vulkan Video: {'Supported' if video_supported else 'Not detected'}",
-                            *video_profile_details,
                         )
                         if value
                     ),
@@ -3021,17 +3071,22 @@ class GpuZView(Gtk.Box):
                 ),
             ],
             "opencl": opencl_metrics,
-            "vdpau": [
+            "vulkan_video": [
                 metric(
                     "status", "Status",
-                    "Supported" if vdpau_supported else "Not detected",
+                    "Supported" if video_supported else "Not detected",
+                    video_profile_detail,
                 ),
                 metric(
-                    "version", "API Version",
-                    vdpau_version if vdpau_supported and vdpau_version != "—"
-                    else ("Supported" if vdpau_supported else "Not detected"),
+                    "decode_profiles", "Decode Profiles",
+                    video_profile_card_value(decode_profiles),
+                    video_profile_card_detail(decode_profiles, video_decode_counts),
                 ),
-                metric("renderer", "Renderer", vdpau_data.get("renderer", "—")),
+                metric(
+                    "encode_profiles", "Encode Profiles",
+                    video_profile_card_value(encode_profiles),
+                    video_profile_card_detail(encode_profiles, video_encode_counts),
+                ),
             ],
         }
 
@@ -3584,9 +3639,18 @@ class GpuZView(Gtk.Box):
 
     def update_summary_data(self, data: dict):
         """Update GPU list and refresh UI when fresh summary data arrives."""
+        selected_gpu = self._get_current_gpu()
         self.summary_data = data
 
-        self.gpus = self._extract_gpu_list()
+        self.gpus = _prioritize_display_gpus(
+            self._extract_gpu_list(),
+            _get_enabled_display_gpu_indices(),
+        )
+        selected_idx = _find_gpu_index(self.gpus, selected_gpu)
+        if selected_idx is not None:
+            self.selected_gpu_idx = selected_idx
+        elif self.selected_gpu_idx >= len(self.gpus):
+            self.selected_gpu_idx = 0
 
         gpu_labels = [self._get_gpu_display_name(g) for g in self.gpus]
         if not gpu_labels:
@@ -3594,10 +3658,10 @@ class GpuZView(Gtk.Box):
 
         if hasattr(self, "gpu_dropdown"):
             str_list = Gtk.StringList.new(gpu_labels)
+            self._updating_gpu_order = True
             self.gpu_dropdown.set_model(str_list)
-            if self.selected_gpu_idx >= len(self.gpus):
-                self.selected_gpu_idx = 0
             self.gpu_dropdown.set_selected(self.selected_gpu_idx)
+            self._updating_gpu_order = False
             self._update_gpu_selector_logo()
 
         self._reset_summary_metric_cards()
@@ -3612,6 +3676,8 @@ class GpuZView(Gtk.Box):
         self._update_sensors()
 
     def _on_gpu_selected(self, dropdown, _pspec):
+        if self._updating_gpu_order:
+            return
         idx = dropdown.get_selected()
         if 0 <= idx < len(self.gpus):
             self.selected_gpu_idx = idx
@@ -3625,18 +3691,27 @@ class GpuZView(Gtk.Box):
             self._scroll_gpu_pages_to_top()
 
     def _sync_gpu_selection(self, selected_idx: int):
+        selected_gpu = (
+            self.gpus[selected_idx]
+            if 0 <= selected_idx < len(getattr(self, "gpus", []))
+            else {}
+        )
         for view_name in ("summary_gpuz_view", "sensor_info_view"):
             other_view = getattr(self.app, view_name, None)
+            if other_view is None or other_view is self:
+                continue
+            other_gpus = getattr(other_view, "gpus", [])
+            other_idx = _find_gpu_index(other_gpus, selected_gpu)
+            if other_idx is None and selected_idx < len(other_gpus):
+                other_idx = selected_idx
             if (
-                other_view is None
-                or other_view is self
-                or selected_idx >= len(getattr(other_view, "gpus", []))
-                or getattr(other_view, "selected_gpu_idx", 0) == selected_idx
+                other_idx is None
+                or getattr(other_view, "selected_gpu_idx", 0) == other_idx
             ):
                 continue
             dropdown = getattr(other_view, "gpu_dropdown", None)
             if dropdown is not None:
-                dropdown.set_selected(selected_idx)
+                dropdown.set_selected(other_idx)
 
     def _scroll_gpu_pages_to_top(self):
         """Reset GPU-Z page positions when switching GPUs."""
@@ -3668,11 +3743,45 @@ class GpuZView(Gtk.Box):
                 return True
             if not self.embedded and getattr(self.app, "current_view_mode", "gpuz") != "gpuz":
                 return True
+            now = time.monotonic()
+            if now - getattr(self, "_last_display_gpu_check", 0.0) >= 5:
+                self._last_display_gpu_check = now
+                self._refresh_active_display_gpu_order()
             self._update_sensors()
             return True
 
         interval = getattr(self.app, "_current_refresh_interval_ms", 1000)
         self.sensor_timer_id = GLib.timeout_add(interval, _poll)
+
+    def _refresh_active_display_gpu_order(self):
+        active_indices = _get_enabled_display_gpu_indices()
+        if not active_indices:
+            return
+        ordered_gpus = _prioritize_display_gpus(self.gpus, active_indices)
+        if [g.get("card_name") for g in ordered_gpus] == [
+            g.get("card_name") for g in self.gpus
+        ]:
+            return
+
+        selected_gpu = self._get_current_gpu()
+        self.gpus = ordered_gpus
+        selected_idx = _find_gpu_index(self.gpus, selected_gpu)
+        if selected_idx is not None:
+            self.selected_gpu_idx = selected_idx
+
+        if hasattr(self, "gpu_dropdown"):
+            labels = [self._get_gpu_display_name(g) for g in self.gpus]
+            self._updating_gpu_order = True
+            self.gpu_dropdown.set_model(Gtk.StringList.new(labels))
+            self.gpu_dropdown.set_selected(self.selected_gpu_idx)
+            self._updating_gpu_order = False
+            self._update_gpu_selector_logo()
+            self._reset_summary_metric_cards()
+            self._reset_sensor_metric_cards()
+            if not self.sensor_only and hasattr(self, "card_content_box"):
+                self._refresh_graphics_card_content()
+            self._update_sensors()
+            self._sync_gpu_selection(self.selected_gpu_idx)
 
     def set_refresh_interval(self, interval_ms: int):
         self.app._current_refresh_interval_ms = interval_ms
