@@ -1431,7 +1431,7 @@ def OpenGL(self, tab):
         fb_store = Gio.ListStore.new(FramebufferRow)
         
         search_entry = Gtk.SearchEntry()
-        search_entry.set_property("placeholder-text", "Type here to filter GLX FB Config.....")
+        search_entry.set_property("placeholder-text", "Type here to filter .....")
         search_entry.add_css_class(css_class='toolbar')
 
         def filter_func(item, filter_list_model):
@@ -1953,7 +1953,7 @@ def OpenGL(self, tab):
     framebuffer_sidebar_labels = {}
     sidebar_groups = [
         ("EGL", ["EGL Information", "OpenGL Limits"]),
-        ("EGL FB Config", ["EGL Configurations"]),
+        ("Configuration", ["EGL Configurations"]),
         ("EXTENSIONS", ["OpenGL", "OpenGL ES", "EGL"]),
     ]
     for section_title, row_labels in sidebar_groups:

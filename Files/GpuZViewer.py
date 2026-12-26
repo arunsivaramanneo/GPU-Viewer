@@ -221,22 +221,24 @@ def get_gpuz_css(is_dark: bool = True) -> str:
 }
 
 .gpuz-frame-label {
-    font-size: 7.5pt;
+    font-size: 8pt;
     font-weight: 700;
-    color: rgba(255, 255, 255, 0.68);
-    padding: 0 3px;
+    color: rgba(226, 232, 240, 0.78);
+    letter-spacing: 0.2px;
+    padding: 0 4px;
     margin-left: 4px;
 }
 
 .gpuz-frame-content {
-    padding: 1px 6px 3px 6px;
-    min-height: 20px;
+    padding: 2px 8px 4px 8px;
+    min-height: 22px;
 }
 
 .gpuz-frame-value {
-    font-size: 9pt;
+    font-size: 9.5pt;
     font-weight: 600;
-    color: #ffffff;
+    color: #f8fafc;
+    letter-spacing: 0.1px;
 }
 
 .gpuz-field-box {
@@ -773,22 +775,24 @@ def get_gpuz_css(is_dark: bool = True) -> str:
 }
 
 .gpuz-frame-label {
-    font-size: 7.5pt;
+    font-size: 8pt;
     font-weight: 700;
-    color: rgba(0, 0, 0, 0.60);
-    padding: 0 3px;
+    color: rgba(15, 23, 42, 0.72);
+    letter-spacing: 0.2px;
+    padding: 0 4px;
     margin-left: 4px;
 }
 
 .gpuz-frame-content {
-    padding: 1px 6px 3px 6px;
-    min-height: 20px;
+    padding: 2px 8px 4px 8px;
+    min-height: 22px;
 }
 
 .gpuz-frame-value {
-    font-size: 9pt;
+    font-size: 9.5pt;
     font-weight: 600;
-    color: rgba(0, 0, 0, 0.87);
+    color: #0f172a;
+    letter-spacing: 0.1px;
 }
 
 .gpuz-field-box {
@@ -1916,30 +1920,30 @@ class GpuZView(Gtk.Box):
         _append_api_section(vk_frame)
 
         # ── Vulkan Video ──────────────────────────────────────────────
-        vk_video_frame = _make_section(
-            "Vulkan Video",
-            const.VULKAN_VIDEO_PNG,
-            fallback_icon_name="video-display-symbolic",
-            nav_actions=[("Open Vulkan →", "page1")] if has_vulkan_video else [],
-        )
-        decode_text = _format_video_profile_counts(
-            vk_dev.get("video_decode_profiles", []),
-            vk_dev.get("video_decode_profile_counts", {}),
-            "Decode",
-        )
-        encode_text = _format_video_profile_counts(
-            vk_dev.get("video_encode_profiles", []),
-            vk_dev.get("video_encode_profile_counts", {}),
-            "Encode",
-        )
-        if decode_text:
-            _add_row(vk_video_frame, ("Video Decode Profiles", decode_text))
-        if encode_text:
-            _add_row(vk_video_frame, ("Video Encode Profiles", encode_text))
-        if has_vulkan_video and not decode_text and not encode_text:
-            _add_row(vk_video_frame, ("Supported", "Yes"))
-        _apply_unsupported_state(vk_video_frame, has_vulkan_video, "Vulkan Video")
-        _append_api_section(vk_video_frame)
+        if has_vulkan_video:
+            vk_video_frame = _make_section(
+                "Vulkan Video",
+                const.VULKAN_VIDEO_PNG,
+                fallback_icon_name="video-display-symbolic",
+                nav_actions=[("Open Vulkan →", "page1")],
+            )
+            decode_text = _format_video_profile_counts(
+                vk_dev.get("video_decode_profiles", []),
+                vk_dev.get("video_decode_profile_counts", {}),
+                "Decode",
+            )
+            encode_text = _format_video_profile_counts(
+                vk_dev.get("video_encode_profiles", []),
+                vk_dev.get("video_encode_profile_counts", {}),
+                "Encode",
+            )
+            if decode_text:
+                _add_row(vk_video_frame, ("Video Decode Profiles", decode_text))
+            if encode_text:
+                _add_row(vk_video_frame, ("Video Encode Profiles", encode_text))
+            if not decode_text and not encode_text:
+                _add_row(vk_video_frame, ("Supported", "Yes"))
+            _append_api_section(vk_video_frame)
 
         # ── OpenGL & EGL ─────────────────────────────────────────────
         gl_frame = _make_section(

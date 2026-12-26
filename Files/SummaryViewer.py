@@ -4181,16 +4181,8 @@ def create_summary_page(app, results: dict) -> Gtk.Widget:
                 allow_reorder=True,
                 flow_box=dashboard,
             )
-        else:
-            card = _make_card(
-                "VDPAU", "../Images/vdpauinfo.png",
-                [], nav_page=None, app=app, supported=False,
-                card_id="vdpau-missing",
-                allow_reorder=True,
-                flow_box=dashboard,
-            )
-        card.set_size_request(280, -1)
-        dashboard.add_card(3, "vdpau" if vd_data["supported"] else "vdpau-missing", card)
+            card.set_size_request(280, -1)
+            dashboard.add_card(3, "vdpau", card)
 
         restore_summary_card_order()
 
