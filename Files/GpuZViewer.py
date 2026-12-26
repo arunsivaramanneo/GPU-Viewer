@@ -2207,9 +2207,9 @@ class GpuZView(Gtk.Box):
 
             flow = Gtk.FlowBox()
             flow.set_selection_mode(Gtk.SelectionMode.NONE)
-            flow.set_homogeneous(True)
-            flow.set_min_children_per_line(3)
-            flow.set_max_children_per_line(3)
+            flow.set_homogeneous(False)
+            flow.set_min_children_per_line(1)
+            flow.set_max_children_per_line(4 if getattr(self, "embedded", False) else 2)
             flow.set_row_spacing(8)
             flow.set_column_spacing(8)
             section.append(flow)
