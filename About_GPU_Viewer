@@ -8,7 +8,7 @@ Click the GPLv3 icon below to view the license.
 GPU Viewer began as a Linux graphics information front end in 2017. Over the decade, the project has grown from an easier way to browse command-line graphics output into a modern GTK4/libadwaita application with dedicated graphics, monitoring, API, distribution, and system views.
 Thank you to everyone who reported bugs, contributed code, packaged GPU Viewer for Linux distributions, shared feedback, and supported the project.
 
-GPU Viewer is a graphical front end for the command-line outputs of glxinfo, vulkaninfo, clinfo, es2_info, and vdpauinfo. It helps users browse and compare OpenGL, Vulkan, OpenCL, EGL, Vulkan Video, VDPAU, device, driver, distribution, and system information.
+GPU Viewer is a graphical front end for the command-line outputs of glxinfo, vulkaninfo, clinfo, es2_info, and vainfo. It helps users browse and compare OpenGL, Vulkan, OpenCL, EGL, Vulkan Video, VA-API, device, driver, distribution, and system information.
 
 GPU Viewer does not implement OpenGL, Vulkan, or OpenCL application functionality. The application primarily displays structured information returned by the system utilities listed below.
 
@@ -27,7 +27,7 @@ This program uses:
     - vulkaninfo for Vulkan devices, capabilities, extensions, formats, memory, queues, and instance information
     - Vulkan Video information for supported codecs and video capabilities
     - clinfo for OpenCL platforms, devices, memory, queues, extensions, and capabilities
-    - vdpauinfo for VDPAU information when supported
+    - vainfo for VA-API information when supported
     - lscpu for CPU information
     - lsb_release for distribution information
     - XDG_CURRENT_DESKTOP for desktop environment information
@@ -40,12 +40,12 @@ This program uses:
     - Multi-GPU detection, selection, and per-GPU information
     - Real-time hardware and sensor monitoring
     - GPU, CPU, memory, distribution, desktop, and kernel details
-    - API support indicators for Vulkan, OpenGL, EGL, OpenCL, Vulkan Video, VDPAU, Ray Tracing, and Mesh Shaders
+    - API support indicators for Vulkan, OpenGL, EGL, OpenCL, Vulkan Video, VA-API, Ray Tracing, and Mesh Shaders
     - Vulkan device properties, features, limits, extensions, formats, memory, queues, and instance information
     - OpenCL platform, device, memory, vector, queue, execution, extension, SPIR-V, and IL information
     - OpenGL, OpenGL ES, GLX frame-buffer configuration, limits, extensions, and EGL information
-    - Vulkan Video, VDPAU, codec, encoder, decoder, surface, and feature information
-    - Collapsible navigation sidebars in Vulkan, Vulkan Video, OpenGL, OpenCL, and VDPAU views
+    - Vulkan Video, VA-API, codec, encoder, decoder, and attribute information
+    - Collapsible navigation sidebars in Vulkan, Vulkan Video, OpenGL, OpenCL, and VA-API views
     - Vendor, GPU, distribution, desktop environment, and graphics technology logos
     - Automatic light and dark theme support
     - Expandable trees, searchable columns, and responsive GPU-Z cards
@@ -59,7 +59,7 @@ This program uses:
     - OpenCL and the OpenCL logo are trademarks of Apple Inc. used by permission by Khronos Group Inc.
     - SPIR-V is a trademark of the Khronos Group Inc.
     - Vulkan Video is used to identify Khronos Vulkan video standards and features.
-    - VDPAU is a video decode and presentation API technology associated with NVIDIA Corporation.
+    - VA-API (Video Acceleration API) is an open-source video acceleration API developed by Intel and the Linux community.
     - CUDA is a trademark of NVIDIA Corporation.
     - GeForce, NVIDIA, NVIDIA RTX, and the NVIDIA logo are trademarks or registered trademarks of NVIDIA Corporation in the United States and/or other countries.
     - AMD, Radeon, Ryzen, AMD Ryzen, AMD Radeon, and the associated AMD logos are trademarks or registered trademarks of Advanced Micro Devices, Inc.

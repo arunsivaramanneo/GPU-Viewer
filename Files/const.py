@@ -93,7 +93,7 @@ OPEN_GL_ES_PNG = "../Images/OpenGL_ES.png"
 
 EGL_PNG  = "../Images/Egl_logo.png"
 
-VDPAU_CL_PNG = "../Images/vdpauinfo.png"
+VAAPI_PNG = "../Images/vdpauinfo.png"
 
 NVIDIA_GTX_LOGO_PNG = "../Images/nvidia-logo.png"
 

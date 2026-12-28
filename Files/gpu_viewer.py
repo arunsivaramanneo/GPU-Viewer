@@ -42,7 +42,7 @@ from Common import copyContentsFromFile,getScreenSize,fetchContentsFromCommand,C
 from aboutPage import about_page
 from OpenGLViewer import OpenGL
 from OpenCL import openCL, ClinfoParser
-from VdpauViewer import vdpauinfo
+from VaapiViewer import vaapiinfo
 from SummaryViewer import _gather_all, create_summary_page
 from GpuZViewer import GpuZView
 from pathlib import Path
@@ -51,7 +51,7 @@ from pathlib import Path
 # It inherits from Adw.Application, which provides a modern application shell.
 
 def isVulkanSupported():
-    # Runs inside ThreadPoolExecutor (parallel with glxinfo/clinfo/vdpauinfo),
+    # Runs inside ThreadPoolExecutor (parallel with glxinfo/clinfo/vainfo),
     # so --show-formats completes fully before _build_tabs_on_main_thread is
     # called — no race condition against create_vulkan_tab_content().
     with open(Filenames.vulkaninfo_output_file, "w") as file:
@@ -131,20 +131,35 @@ def isOpenclSupported():
     clinfo_text = "".join(clinfo_output) if isinstance(clinfo_output, (list, tuple)) else str(clinfo_output)
     return len(clinfo_output) > 10 and clinfo_process.returncode == 0 and "Device Name" in clinfo_text
 
-def isVdpauinfoSupported():
-    with open(Filenames.vdpauinfo_output_file, "w") as file:
-        vdpauinfo_process = subprocess.Popen(
-            Filenames.vdpauinfo_output_command,
-            shell=True, stdout=file, universal_newlines=True
+def isVainfoSupported():
+    def _run_vainfo(command):
+        with open(Filenames.vainfo_output_file, "w") as file:
+            vainfo_process = subprocess.Popen(
+                command,
+                shell=True, stdout=file, stderr=subprocess.DEVNULL, universal_newlines=True
+            )
+            try:
+                vainfo_process.wait(timeout=12)
+            except subprocess.TimeoutExpired:
+                vainfo_process.terminate()
+                vainfo_process.wait(timeout=2)
+            vainfo_process.communicate()
+        vainfo_output = copyContentsFromFile(Filenames.vainfo_output_file)
+        vainfo_text = "".join(vainfo_output) if isinstance(vainfo_output, (list, tuple)) else str(vainfo_output)
+        return (
+            len(vainfo_output) > 5
+            and vainfo_process.returncode == 0
+            and ("VA-API version" in vainfo_text or "VAProfile" in vainfo_text)
         )
-        try:
-            vdpauinfo_process.wait(timeout=12)
-        except subprocess.TimeoutExpired:
-            vdpauinfo_process.terminate()
-            vdpauinfo_process.wait(timeout=2)
-        vdpauinfo_process.communicate()
-    vdpauinfo_output = copyContentsFromFile(Filenames.vdpauinfo_output_file)
-    return len(vdpauinfo_output) > 10 and vdpauinfo_process.returncode == 0
+
+    if _run_vainfo(Filenames.vainfo_output_command):
+        return True
+
+    import glob
+    for node in sorted(glob.glob("/dev/dri/renderD*")):
+        if _run_vainfo(f"vainfo -a --display drm --device {node}"):
+            return True
+    return False
 
 def isVulkanVideoSupported():
     # Reuse the file already written by isVulkanSupported().
@@ -306,9 +321,9 @@ else:
                         except Exception as e:
                             print(f"Error writing temporary OpenCL file: {e}")
 
-            elif visible_child_name == "vdpau_page":
-                source_file = Filenames.vdpauinfo_output_file
-                default_name = "vdpauinfo.txt"
+            elif visible_child_name == "vaapi_page":
+                source_file = Filenames.vainfo_output_file
+                default_name = "vainfo.txt"
             else:
                 return
             
@@ -698,8 +713,8 @@ else:
                     and os.path.getsize(Filenames.opengl_outpuf_file) > 10,
                     "opencl": os.path.exists(Filenames.opencl_output_file)
                     and os.path.getsize(Filenames.opencl_output_file) > 10,
-                    "vdpau": os.path.exists(Filenames.vdpauinfo_output_file)
-                    and os.path.getsize(Filenames.vdpauinfo_output_file) > 10,
+                    "vaapi": os.path.exists(Filenames.vainfo_output_file)
+                    and os.path.getsize(Filenames.vainfo_output_file) > 10,
                     "vulkan_video": False,
                 }
                 print("Support probe watchdog reached: building available cached results")
@@ -720,7 +735,7 @@ else:
                 executor.submit(isVulkanSupported): "vulkan",
                 executor.submit(isOpenglSupported): "opengl",
                 executor.submit(isOpenclSupported): "opencl",
-                executor.submit(isVdpauinfoSupported): "vdpau",
+                executor.submit(isVainfoSupported): "vaapi",
             }
             results = {}
             done, pending = wait(futures, timeout=20)
@@ -886,7 +901,7 @@ else:
                                     "vulkan": {"supported": False, "devices": [], "instance_extensions_count": 0},
                                     "opengl": {"supported": False, "renderer": "", "vendor": "", "version": ""},
                                     "opencl": {"supported": False, "platforms": []},
-                                    "vdpau": {"supported": False},
+                                    "vaapi": {"supported": False},
                                     "vulkan_video": {"supported": False, "profiles": []},
                                     "gpui_stats": [],
                                     "system": {},
@@ -932,11 +947,11 @@ else:
                 _register("opencl_page", "OpenCL", "OpenCL", _build_opencl)
                 self._tab_preparers["opencl_page"] = _prepare_opencl
 
-            if results.get("vdpau"):
-                def _build_vdpau():
+            if results.get("vaapi"):
+                def _build_vaapi():
                     box = Gtk.Box.new(Gtk.Orientation.VERTICAL, 10)
-                    return vdpauinfo(box)
-                _register("vdpau_page", "VDPAU", "vdpauinfo", _build_vdpau)
+                    return vaapiinfo(box)
+                _register("vaapi_page", "VA-API", "vainfo", _build_vaapi)
 
             def _build_sensors_info():
                 self.sensor_info_view = GpuZView(

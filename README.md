@@ -70,22 +70,22 @@ sudo apt install gpu-viewer
 **Arch based distro**
 
 ```
-sudo pacman -S appstream-glib clinfo gtk4 libadwaita lsb-release mesa-utils meson python-gobject vdpauinfo vulkan-tools xorg-xdpyinfo
+sudo pacman -S appstream-glib clinfo gtk4 libadwaita libva-utils lsb-release mesa-utils meson python-gobject vulkan-tools xorg-xdpyinfo
 ```
 **Debian & Ubuntu based distro**
 
 ```
-sudo apt install clinfo gawk gir1.2-adw-1 gir1.2-gtk-4.0 lsb-release mesa-opencl-icd mesa-utils meson python3-cairo python3-click python3-gi python3-gi-cairo vdpauinfo vulkan-tools x11-utils
+sudo apt install clinfo gawk gir1.2-adw-1 gir1.2-gtk-4.0 lsb-release mesa-opencl-icd mesa-utils meson python3-cairo python3-click python3-gi python3-gi-cairo vainfo vulkan-tools x11-utils
 ```
 **Fedora based distro**
 
 ```
-sudo dnf install clinfo egl-utils mesa-demos mesa-vulkan-drivers meson python3-gobject vdpauinfo vulkan-tools
+sudo dnf install clinfo egl-utils libva-utils mesa-demos mesa-vulkan-drivers meson python3-gobject vulkan-tools
 ```
 **openSUSE based distro**
 
 ```
-sudo zypper install clinfo mesa-demo mesa-vulkan-device-select libvulkan_intel libvulkan_lvp libvulkan_radeon python3 libvdpau1 vulkan-tools xdpyinfo xev xlsatoms xlsclients xlsfonts xprop xvinfo xwininfo
+sudo zypper install clinfo libva-utils mesa-demo mesa-vulkan-device-select libvulkan_intel libvulkan_lvp libvulkan_radeon python3 vulkan-tools xdpyinfo xev xlsatoms xlsclients xlsfonts xprop xvinfo xwininfo
 ```
 
 ### Make & install GPU-viewer

@@ -1161,29 +1161,36 @@ def _parse_gpui_stats(results: dict) -> list:
     return gpus
 
 
-def _parse_vdpau(results: dict) -> dict:
-    """Return key VDPAU fields from the vdpauinfo output file."""
+def _parse_vaapi(results: dict) -> dict:
+    """Return key VA-API fields from the vainfo output file."""
+    from VaapiViewer import parse_vainfo_output
+
     data = {
-        "supported": results.get("vdpau", False),
+        "supported": results.get("vaapi", False),
         "api_version": "",
-        "renderer": "",
+        "driver_version": "",
+        "decode_codecs": [],
+        "encode_codecs": [],
     }
     if not data["supported"]:
         return data
 
     try:
-        with open(Filenames.vdpauinfo_output_file, "r") as f:
-            lines = f.readlines()
+        with open(Filenames.vainfo_output_file, "r") as f:
+            content = f.read()
     except Exception:
+        data["supported"] = False
         return data
 
-    for line in lines:
-        line_s = line.strip()
-        if "API version:" in line_s:
-            data["api_version"] = line_s.split(":", 1)[1].strip()
-        elif "Information string:" in line_s:
-            data["renderer"] = line_s.split(":", 1)[1].strip()
+    parsed = parse_vainfo_output(content)
+    if not (parsed["va_api_version"] or parsed["driver_version"] or parsed["profiles"]):
+        data["supported"] = False
+        return data
 
+    data["api_version"] = parsed["va_api_version"]
+    data["driver_version"] = parsed["driver_version"]
+    data["decode_codecs"] = parsed["decode_codecs"]
+    data["encode_codecs"] = parsed["encode_codecs"]
     return data
 
 
@@ -1966,7 +1973,7 @@ def _gather_all(results: dict) -> dict:
         "vulkan": _parse_vulkan(results),
         "opengl": _parse_opengl(results),
         "opencl": _parse_opencl(results),
-        "vdpau": _parse_vdpau(results),
+        "vaapi": _parse_vaapi(results),
         "vulkan_video": _parse_vulkan_video(results),
         "gpui_stats": _parse_gpui_stats(results),
         "system": _parse_system(),
@@ -3066,8 +3073,8 @@ def _make_card(title: str, icon_name: str, rows: list,
         frame.add_css_class("summary-telemetry-card")
     elif card_id and (card_id.startswith("gpu-hw-") or card_id == "system"):
         frame.add_css_class("summary-hero-card")
-    elif card_id and card_id.startswith("vdpau"):
-        frame.add_css_class("summary-vdpau-card")
+    elif card_id and card_id.startswith("vaapi"):
+        frame.add_css_class("summary-vaapi-card")
 
     card_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
     frame.set_child(card_box)
@@ -3327,7 +3334,7 @@ def create_summary_page(app, results: dict) -> Gtk.Widget:
             box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
         }
 
-        .summary-vdpau-card {
+        .summary-vaapi-card {
             border-left: 3px solid #2dd4bf;
             box-shadow: 0 4px 14px rgba(45, 212, 191, 0.14);
         }
@@ -3476,7 +3483,7 @@ def create_summary_page(app, results: dict) -> Gtk.Widget:
             box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
         }
 
-        .summary-vdpau-card {
+        .summary-vaapi-card {
             border-left: 3px solid #0d9488;
             box-shadow: 0 3px 10px rgba(13, 148, 136, 0.14);
         }
@@ -3660,7 +3667,7 @@ def create_summary_page(app, results: dict) -> Gtk.Widget:
                 "vulkan": {"supported": False, "devices": [], "instance_extensions_count": 0},
                 "opengl": {"supported": False, "renderer": "", "vendor": "", "version": ""},
                 "opencl": {"supported": False, "platforms": []},
-                "vdpau": {"supported": False},
+                "vaapi": {"supported": False},
                 "vulkan_video": {"supported": False, "profiles": []},
                 "gpui_stats": [],
                 "system": {},
@@ -4162,27 +4169,34 @@ def create_summary_page(app, results: dict) -> Gtk.Widget:
             card.set_size_request(280, -1)
             dashboard.add_card(3, "opencl-missing", card)
 
-        # ── VDPAU
-        vd_data = data["vdpau"]
-        if vd_data["supported"]:
+        # ── VA-API
+        va_data = data.get("vaapi", {})
+        if va_data.get("supported"):
             rows = []
-            if vd_data.get("api_version"):
-                rows.append(("API Version", vd_data["api_version"]))
-            if vd_data.get("renderer"):
-                rows.append(("Renderer", vd_data["renderer"]))
-            card = _make_card(
-                "VDPAU",
-                "../Images/vdpauinfo.png",
-                rows,
-                nav_page="vdpau_page",
-                app=app,
-                supported=True,
-                card_id="vdpau",
-                allow_reorder=True,
-                flow_box=dashboard,
-            )
-            card.set_size_request(280, -1)
-            dashboard.add_card(3, "vdpau", card)
+            if va_data.get("api_version"):
+                rows.append(("VA-API Version", va_data["api_version"]))
+            if va_data.get("driver_version"):
+                rows.append(("Driver Version", va_data["driver_version"]))
+            decode_codecs = va_data.get("decode_codecs") or []
+            encode_codecs = va_data.get("encode_codecs") or []
+            if decode_codecs:
+                rows.append(("Decode Codecs", ", ".join(decode_codecs)))
+            if encode_codecs:
+                rows.append(("Encode Codecs", ", ".join(encode_codecs)))
+            if rows:
+                card = _make_card(
+                    "VA-API",
+                    "../Images/vdpauinfo.png",
+                    rows,
+                    nav_page="vaapi_page",
+                    app=app,
+                    supported=True,
+                    card_id="vaapi",
+                    allow_reorder=True,
+                    flow_box=dashboard,
+                )
+                card.set_size_request(280, -1)
+                dashboard.add_card(3, "vaapi", card)
 
         restore_summary_card_order()
 

@@ -16,7 +16,7 @@
 mkdir_output_command = "mkdir /tmp/gpu-viewer"
 rmdir_output_command = "rm /tmp/gpu-viewer -r"
 vulkaninfo_output_command = "vulkaninfo --show-formats"
-vdpauinfo_output_command = "vdpauinfo"
+vainfo_output_command = "vainfo -a"
 clinfo_output_command = "clinfo -a | awk '/Number of platforms/{flag=1;print}/NULL.*/{flag=0}flag' "
 opengl_output_command = "glxinfo -s"
 fetch_vulkaninfo_ouput_command = "cat /tmp/gpu-viewer/vulkaninfo.txt |"
@@ -203,9 +203,9 @@ opencl_device_queue_execution_details_file = "/tmp/gpu-viewer/oclDeviceQueueExec
 fetch_device_queue_execution_details_lhs_command = "cat %s | awk '{gsub(/     .*/,'True');print}'" %(opencl_device_queue_execution_details_file)
 fetch_device_queue_execution_details_rhs_command = "cat %s | awk '{print substr($0,51,500);}'" %(opencl_device_queue_execution_details_file)
 
-# ------------------------------------------- VDPAUINFO filenames and Commands ------------------------------------------------------------
+# ------------------------------------------- VAINFO filenames and Commands ------------------------------------------------------------
 
-vdpauinfo_output_file = "/tmp/gpu-viewer/vdpauinfo.txt"
+vainfo_output_file = "/tmp/gpu-viewer/vainfo.txt"
 
 #---------------------------------------------- Themes Folder ----------------------------------------------------------------------------------------------------
 

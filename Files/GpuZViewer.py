@@ -369,13 +369,15 @@ def get_gpuz_css(is_dark: bool = True) -> str:
     box-shadow: 0 4px 12px rgba(245, 194, 17, 0.30);
 }
 
-.gpuz-api-overview-card-vulkan_video {
+.gpuz-api-overview-card-vulkan_video,
+.gpuz-api-overview-card-vaapi {
     border-color: rgba(45, 212, 191, 0.50);
     border-left-color: #2dd4bf;
     background-color: #1b2b2b;
 }
 
-.gpuz-api-overview-card-vulkan_video:hover {
+.gpuz-api-overview-card-vulkan_video:hover,
+.gpuz-api-overview-card-vaapi:hover {
     border-color: rgba(45, 212, 191, 0.82);
     background-color: #203535;
     box-shadow: 0 4px 12px rgba(45, 212, 191, 0.28);
@@ -645,13 +647,15 @@ def get_gpuz_css(is_dark: bool = True) -> str:
     box-shadow: 0 4px 12px rgba(181, 137, 0, 0.24);
 }
 
-.gpuz-api-overview-card-vulkan_video {
+.gpuz-api-overview-card-vulkan_video,
+.gpuz-api-overview-card-vaapi {
     border-color: rgba(13, 148, 136, 0.38);
     border-left-color: #0d9488;
     background-color: #f0fdfa;
 }
 
-.gpuz-api-overview-card-vulkan_video:hover {
+.gpuz-api-overview-card-vulkan_video:hover,
+.gpuz-api-overview-card-vaapi:hover {
     border-color: rgba(13, 148, 136, 0.68);
     background-color: #e6fffb;
     box-shadow: 0 4px 12px rgba(13, 148, 136, 0.18);
@@ -2696,9 +2700,37 @@ class GpuZView(Gtk.Box):
         self._update_summary_health_metrics(stats)
         return strip
 
+    def _create_overview_group_section(self, group_key: str, title: str, logo_filename: str, metrics: list[dict]) -> Gtk.Box:
+        section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        section.append(
+            self._build_section_heading_row(
+                title,
+                "gpuz-api-overview-group-heading",
+                icon_path=self._resolve_image_path(logo_filename),
+            )
+        )
+
+        flow = Gtk.FlowBox()
+        flow.set_selection_mode(Gtk.SelectionMode.NONE)
+        flow.set_homogeneous(True)
+        flow.set_min_children_per_line(3)
+        flow.set_max_children_per_line(3)
+        flow.set_row_spacing(8)
+        flow.set_column_spacing(8)
+        self._api_overview_labels[group_key] = {}
+        self._api_overview_flows[group_key] = flow
+        self._api_overview_sections[group_key] = section
+
+        for item in metrics:
+            flow.append(self._create_api_overview_card(group_key, item))
+
+        section.append(flow)
+        return section
+
     def _build_api_overview(self) -> Gtk.Widget:
         self._api_overview_labels = {}
         self._api_overview_flows = {}
+        self._api_overview_sections = {}
         values = self._get_api_overview_values()
         overview = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         overview.set_margin_start(6)
@@ -2706,39 +2738,23 @@ class GpuZView(Gtk.Box):
         overview.set_margin_top(4)
         overview.set_margin_bottom(4)
 
-        group_titles = (
+        group_titles = [
             ("vulkan", "Vulkan Overview", "Vulkan.png"),
             ("opengl", "OpenGL / OpenGL ES / EGL Overview", "OpenGL.png"),
             ("opencl", "OpenCL Overview", "OpenCL.svg"),
             ("vulkan_video", "Vulkan Video Overview", "Vulkan-Video.png"),
-        )
+        ]
+        if self._is_vaapi_available() and "vaapi" in values:
+            group_titles.append(("vaapi", "VA-API Overview", "vdpauinfo.png"))
+
         for group_key, title, logo_filename in group_titles:
-            section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-            section.append(
-                self._build_section_heading_row(
-                    title,
-                    "gpuz-api-overview-group-heading",
-                    icon_path=self._resolve_image_path(logo_filename),
-                )
+            section = self._create_overview_group_section(
+                group_key, title, logo_filename, values[group_key]
             )
-
-            flow = Gtk.FlowBox()
-            flow.set_selection_mode(Gtk.SelectionMode.NONE)
-            flow.set_homogeneous(True)
-            flow.set_min_children_per_line(3)
-            flow.set_max_children_per_line(3)
-            flow.set_row_spacing(8)
-            flow.set_column_spacing(8)
-            self._api_overview_labels[group_key] = {}
-            self._api_overview_flows[group_key] = flow
-
-            for item in values[group_key]:
-                flow.append(self._create_api_overview_card(group_key, item))
-
-            section.append(flow)
             overview.append(section)
 
         system_section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self._system_overview_section = system_section
         system_section.add_css_class("gpuz-system-overview")
         system_section.append(
             self._build_section_heading_row(
@@ -2795,9 +2811,23 @@ class GpuZView(Gtk.Box):
         }
         return card
 
+    def _is_vaapi_available(self) -> bool:
+        summary_data = getattr(self, "summary_data", None) or {}
+        va_data = summary_data.get("vaapi", {}) or {}
+        return bool(
+            va_data.get("supported")
+            and (
+                va_data.get("api_version")
+                or va_data.get("driver_version")
+                or va_data.get("decode_codecs")
+                or va_data.get("encode_codecs")
+            )
+        )
+
     def _get_api_overview_values(self) -> dict:
         vk_data = self.summary_data.get("vulkan", {}) or {}
         video_data = self.summary_data.get("vulkan_video", {}) or {}
+        va_data = self.summary_data.get("vaapi", {}) or {}
         gl_data = self.summary_data.get("opengl", {}) or {}
         cl_data = self.summary_data.get("opencl", {}) or {}
         gpu = self._get_current_gpu()
@@ -3092,11 +3122,46 @@ class GpuZView(Gtk.Box):
                     video_profile_card_detail(encode_profiles, video_encode_counts),
                 ),
             ],
+            "vaapi": [
+                metric(
+                    "status", "VA-API Version",
+                    va_data.get("api_version") or ("Supported" if va_data.get("supported") else "Not detected"),
+                    va_data.get("driver_version") or "",
+                ),
+                metric(
+                    "decode_codecs", "Decode Codecs",
+                    f"{len(va_data.get('decode_codecs') or [])} codecs" if (va_data.get("decode_codecs") or []) else "None",
+                    ", ".join(va_data.get("decode_codecs") or []),
+                ),
+                metric(
+                    "encode_codecs", "Encode Codecs",
+                    f"{len(va_data.get('encode_codecs') or [])} codecs" if (va_data.get("encode_codecs") or []) else "None",
+                    ", ".join(va_data.get("encode_codecs") or []),
+                ),
+            ],
         }
 
     def _update_api_overview(self):
         values = self._get_api_overview_values()
+        vaapi_available = self._is_vaapi_available()
+        vaapi_section = getattr(self, "_api_overview_sections", {}).get("vaapi")
+        if vaapi_available and vaapi_section is None and getattr(self, "_api_overview_content", None) is not None:
+            vaapi_section = self._create_overview_group_section(
+                "vaapi", "VA-API Overview", "vdpauinfo.png", values.get("vaapi", [])
+            )
+            overview = self._api_overview_content
+            system_section = getattr(self, "_system_overview_section", None)
+            vk_video_section = self._api_overview_sections.get("vulkan_video")
+            if vk_video_section is not None and hasattr(overview, "insert_child_after"):
+                overview.insert_child_after(vaapi_section, vk_video_section)
+            else:
+                overview.append(vaapi_section)
+        elif vaapi_section is not None:
+            vaapi_section.set_visible(vaapi_available)
+
         for group_key, metrics in values.items():
+            if group_key not in self._api_overview_labels:
+                continue
             labels = self._api_overview_labels[group_key]
             if labels.keys() != {item["key"] for item in metrics}:
                 flow = self._api_overview_flows[group_key]
