@@ -1162,8 +1162,8 @@ def _parse_gpui_stats(results: dict) -> list:
 
 
 def _parse_vaapi(results: dict) -> dict:
-    """Return key VA-API fields from the vainfo output file."""
-    from VaapiViewer import parse_vainfo_output
+    """Return key VA-API fields per render node from vainfo."""
+    from VaapiViewer import discover_vaapi_devices, parse_vainfo_output
 
     data = {
         "supported": results.get("vaapi", False),
@@ -1171,26 +1171,59 @@ def _parse_vaapi(results: dict) -> dict:
         "driver_version": "",
         "decode_codecs": [],
         "encode_codecs": [],
+        "devices": [],
     }
     if not data["supported"]:
         return data
 
-    try:
-        with open(Filenames.vainfo_output_file, "r") as f:
-            content = f.read()
-    except Exception:
-        data["supported"] = False
-        return data
+    discovered = discover_vaapi_devices()
+    devices = []
+    for entry in discovered:
+        parsed = entry.get("parsed") or {}
+        if not (parsed.get("va_api_version") or parsed.get("driver_version") or parsed.get("profiles")):
+            continue
+        devices.append({
+            "device": entry.get("device", ""),
+            "label": entry.get("label", ""),
+            "pci_address": entry.get("pci_address", ""),
+            "vendor_id": entry.get("vendor_id", ""),
+            "device_id": entry.get("device_id", ""),
+            "api_version": parsed.get("va_api_version", ""),
+            "driver_version": parsed.get("driver_version", ""),
+            "decode_codecs": list(parsed.get("decode_codecs") or []),
+            "encode_codecs": list(parsed.get("encode_codecs") or []),
+        })
 
-    parsed = parse_vainfo_output(content)
-    if not (parsed["va_api_version"] or parsed["driver_version"] or parsed["profiles"]):
-        data["supported"] = False
-        return data
+    if not devices:
+        try:
+            with open(Filenames.vainfo_output_file, "r") as f:
+                content = f.read()
+        except Exception:
+            data["supported"] = False
+            return data
 
-    data["api_version"] = parsed["va_api_version"]
-    data["driver_version"] = parsed["driver_version"]
-    data["decode_codecs"] = parsed["decode_codecs"]
-    data["encode_codecs"] = parsed["encode_codecs"]
+        parsed = parse_vainfo_output(content)
+        if not (parsed["va_api_version"] or parsed["driver_version"] or parsed["profiles"]):
+            data["supported"] = False
+            return data
+        devices.append({
+            "device": "",
+            "label": "",
+            "pci_address": "",
+            "vendor_id": "",
+            "device_id": "",
+            "api_version": parsed["va_api_version"],
+            "driver_version": parsed["driver_version"],
+            "decode_codecs": list(parsed["decode_codecs"]),
+            "encode_codecs": list(parsed["encode_codecs"]),
+        })
+
+    primary = devices[0]
+    data["devices"] = devices
+    data["api_version"] = primary["api_version"]
+    data["driver_version"] = primary["driver_version"]
+    data["decode_codecs"] = list(primary["decode_codecs"])
+    data["encode_codecs"] = list(primary["encode_codecs"])
     return data
 
 

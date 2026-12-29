@@ -2811,26 +2811,37 @@ class GpuZView(Gtk.Box):
         }
         return card
 
-    def _is_vaapi_available(self) -> bool:
+    def _get_vaapi_device_for_gpu(self, gpu: dict | None = None) -> dict | None:
         summary_data = getattr(self, "summary_data", None) or {}
         va_data = summary_data.get("vaapi", {}) or {}
-        return bool(
-            va_data.get("supported")
-            and (
-                va_data.get("api_version")
-                or va_data.get("driver_version")
-                or va_data.get("decode_codecs")
-                or va_data.get("encode_codecs")
-            )
-        )
+        if not va_data.get("supported"):
+            return None
+
+        va_devices = va_data.get("devices")
+        if va_devices:
+            from VaapiViewer import match_vaapi_device_for_gpu
+            target_gpu = gpu if gpu is not None else self._get_current_gpu()
+            return match_vaapi_device_for_gpu(va_devices, target_gpu)
+
+        if (
+            va_data.get("api_version")
+            or va_data.get("driver_version")
+            or va_data.get("decode_codecs")
+            or va_data.get("encode_codecs")
+        ):
+            return va_data
+        return None
+
+    def _is_vaapi_available(self) -> bool:
+        return bool(self._get_vaapi_device_for_gpu())
 
     def _get_api_overview_values(self) -> dict:
         vk_data = self.summary_data.get("vulkan", {}) or {}
         video_data = self.summary_data.get("vulkan_video", {}) or {}
-        va_data = self.summary_data.get("vaapi", {}) or {}
         gl_data = self.summary_data.get("opengl", {}) or {}
         cl_data = self.summary_data.get("opencl", {}) or {}
         gpu = self._get_current_gpu()
+        va_dev = self._get_vaapi_device_for_gpu(gpu) or {}
         vk_dev = self._get_vulkan_device(
             gpu.get("vendor_id", ""), gpu.get("device_id", "")
         ) or {}
@@ -3125,18 +3136,18 @@ class GpuZView(Gtk.Box):
             "vaapi": [
                 metric(
                     "status", "VA-API Version",
-                    va_data.get("api_version") or ("Supported" if va_data.get("supported") else "Not detected"),
-                    va_data.get("driver_version") or "",
+                    va_dev.get("api_version") or ("Supported" if va_dev else "Not detected"),
+                    va_dev.get("driver_version") or "",
                 ),
                 metric(
                     "decode_codecs", "Decode Codecs",
-                    f"{len(va_data.get('decode_codecs') or [])} codecs" if (va_data.get("decode_codecs") or []) else "None",
-                    ", ".join(va_data.get("decode_codecs") or []),
+                    ", ".join(va_dev.get("decode_codecs") or []) or "None",
+                    "",
                 ),
                 metric(
                     "encode_codecs", "Encode Codecs",
-                    f"{len(va_data.get('encode_codecs') or [])} codecs" if (va_data.get("encode_codecs") or []) else "None",
-                    ", ".join(va_data.get("encode_codecs") or []),
+                    ", ".join(va_dev.get("encode_codecs") or []) or "None",
+                    "",
                 ),
             ],
         }

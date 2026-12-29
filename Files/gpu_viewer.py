@@ -285,9 +285,26 @@ else:
                         else:
                             device_idx = 0
                         if opencl_tab == "platform-information":
-                            if platform_idx < len(self.opencl_platforms):
+                            if hasattr(self, 'opencl_get_platform_categories'):
+                                p_cats = self.opencl_get_platform_categories(platform_idx)
+                                if p_cats:
+                                    props = p_cats["Platform Information"]
+                                    default_name = "platform_details.txt"
+                            elif platform_idx < len(self.opencl_platforms):
                                 props = self.opencl_platforms[platform_idx]["properties"]
                                 default_name = "platform_details.txt"
+                        elif opencl_tab == "platform-extensions":
+                            if hasattr(self, 'opencl_get_platform_categories'):
+                                p_cats = self.opencl_get_platform_categories(platform_idx)
+                                if p_cats:
+                                    if hasattr(self, 'opencl_select_extension_props'):
+                                        props = self.opencl_select_extension_props(
+                                            p_cats["Platform Extensions with Version"],
+                                            p_cats["Platform Extensions"],
+                                        )
+                                    else:
+                                        props = p_cats["Platform Extensions with Version"] or p_cats["Platform Extensions"]
+                                    default_name = "platform_extensions.txt"
                         elif hasattr(self, 'opencl_get_device_categories'):
                             cats = self.opencl_get_device_categories(platform_idx, device_idx)
                             if cats:
@@ -295,7 +312,13 @@ else:
                                     props = cats["Device Information"]
                                     default_name = "device_details.txt"
                                 elif opencl_tab == "device-extensions":
-                                    props = cats["Device Extensions with Version"]
+                                    if hasattr(self, 'opencl_select_extension_props'):
+                                        props = self.opencl_select_extension_props(
+                                            cats["Device Extensions with Version"],
+                                            cats["Device Extensions"],
+                                        )
+                                    else:
+                                        props = cats["Device Extensions with Version"] or cats["Device Extensions"]
                                     default_name = "device_extensions.txt"
                                 elif opencl_tab and (opencl_tab.startswith("device-memory") or "image" in opencl_tab):
                                     props = cats["Device Memory & Image Information"]
@@ -951,7 +974,7 @@ else:
                 def _build_vaapi():
                     box = Gtk.Box.new(Gtk.Orientation.VERTICAL, 10)
                     return vaapiinfo(box)
-                _register("vaapi_page", "VA-API", "vainfo", _build_vaapi)
+                _register("vaapi_page", "VA-API", "vdpauinfo", _build_vaapi)
 
             def _build_sensors_info():
                 self.sensor_info_view = GpuZView(

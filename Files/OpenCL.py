@@ -152,7 +152,6 @@ def openCL(self, tab, preloaded_platforms=None):
         selected =dropdown.props.selected_item
         DeviceDetails_Store.remove_all()
         DeviceExtensionDetails_Store.remove_all()
-        PlatformExtensionDetails_Store.remove_all()
         DeviceMemoryImage_store.remove_all()
         DeviceVector_store.remove_all()
         DeviceQueueExecution_store.remove_all()
@@ -195,12 +194,50 @@ def openCL(self, tab, preloaded_platforms=None):
             Devices_dropdown.set_selected(0)
             selectDevice(Devices_dropdown, None)
 
+    def _has_extension_entries(props):
+        for _key, value, children in props or []:
+            if children:
+                return True
+            cleaned = (value or "").strip().lower()
+            if cleaned and cleaned not in ("n/a", "none", "(none)"):
+                return True
+        return False
+
+    def _select_extension_props(with_version_props, fallback_props):
+        if _has_extension_entries(with_version_props):
+            return with_version_props
+        return fallback_props
+    self.opencl_select_extension_props = _select_extension_props
+
+    def get_platform_categories(platform_idx):
+        if platform_idx >= len(oclPlatforms): return None
+        platform = oclPlatforms[platform_idx]
+        categories = {
+            "Platform Information": [],
+            "Platform Extensions": [],
+            "Platform Extensions with Version": [],
+        }
+        for key, value, children in platform["properties"]:
+            if "Platform Extensions with Version" in key:
+                categories["Platform Extensions with Version"].append((key, value, children))
+                continue
+            if "Platform Extensions" in key and "function suffix" not in key.lower():
+                categories["Platform Extensions"].append((key, value, children))
+                continue
+            categories["Platform Information"].append((key, value, children))
+        return categories
+    self.opencl_get_platform_categories = get_platform_categories
+
     def getPlatfromDetails(value):
         if value >= len(oclPlatforms): return
-        
-        platform = oclPlatforms[value]
-        all_props = platform["properties"]
-        populate_store(platformDetails_Store, all_props)
+        cats = get_platform_categories(value)
+        if cats:
+            populate_store(platformDetails_Store, cats["Platform Information"])
+            ext_props = _select_extension_props(
+                cats["Platform Extensions with Version"],
+                cats["Platform Extensions"],
+            )
+            populate_store(PlatformExtensionDetails_Store, ext_props, skip_top=True)
 
     def get_device_categories(platform_idx, device_idx):
         if platform_idx >= len(oclPlatforms): return None
@@ -394,7 +431,11 @@ def openCL(self, tab, preloaded_platforms=None):
             platform_idx = 0
         cats = get_device_categories(platform_idx, value)
         if cats:
-            populate_store(DeviceExtensionDetails_Store, cats["Device Extensions with Version"], skip_top=True)
+            ext_props = _select_extension_props(
+                cats["Device Extensions with Version"],
+                cats["Device Extensions"],
+            )
+            populate_store(DeviceExtensionDetails_Store, ext_props, skip_top=True)
 
     def refresh_extensions():
         if Devices_dropdown.props.selected == Gtk.INVALID_LIST_POSITION:
@@ -435,13 +476,13 @@ def openCL(self, tab, preloaded_platforms=None):
     sidebar_vbox.set_vexpand(True)
 
     tabs = [
-        "Platform Information", "Device Information", "Device Extensions",
-        " Memory & Image\n\tInformation", "Queue & Execution\n\tCapabilities",
-        "Vector Information"
+        "Platform Information", "Platform Extensions", "Device Information",
+        "Device Extensions", " Memory & Image\n\tInformation",
+        "Queue & Execution\n\tCapabilities", "Vector Information"
     ]
 
     sidebar_groups = [
-        ("PLATFORM", ["Platform Information"]),
+        ("PLATFORM", ["Platform Information", "Platform Extensions"]),
         ("DEVICE", ["Device Information", "Device Extensions"]),
         ("DEVICE CAPABILITIES", [
             " Memory & Image\n\tInformation",
@@ -523,6 +564,55 @@ def openCL(self, tab, preloaded_platforms=None):
                 platformScrollbar.set_vexpand(True)
 
                 content_box.append(platformScrollbar)
+        elif tab_name == "Platform Extensions":
+                platformExtensionColumnView = Gtk.ColumnView()
+                platformExtensionColumnView.props.show_row_separators = True
+                platformExtensionColumnView.props.show_column_separators = False
+
+                factory_platform_extension = Gtk.SignalListItemFactory()
+                factory_platform_extension.connect("setup",setup_expander)
+                factory_platform_extension.connect("bind",bind_expander)
+
+                factory_platform_extension_value = Gtk.SignalListItemFactory()
+                factory_platform_extension_value.connect("setup",setup)
+                factory_platform_extension_value.connect("bind",bind1)
+
+                platformExtensionSelection = Gtk.SingleSelection()
+
+                plat_ext_search_entry = Gtk.SearchEntry()
+                plat_ext_search_entry.set_property("placeholder-text", "Search extensions...")
+                plat_ext_search_entry.add_css_class(css_class='toolbar')
+                setMargin(plat_ext_search_entry, 10, 10, 10)
+
+                def plat_ext_filter_func(item, data, entry=plat_ext_search_entry):
+                    search_text = entry.get_text().lower()
+                    if not search_text:
+                        return True
+                    return search_text in item.data.lower() or search_text in item.data2.lower()
+
+                plat_ext_filter_model = Gtk.FilterListModel.new(model=PlatformExtensionDetails_Store)
+                plat_ext_custom_filter = Gtk.CustomFilter.new(plat_ext_filter_func, None)
+                plat_ext_filter_model.set_filter(plat_ext_custom_filter)
+
+                plat_ext_search_entry.connect("search-changed", lambda w, cf=plat_ext_custom_filter: cf.changed(Gtk.FilterChange.DIFFERENT))
+
+                platformExtensionModel = Gtk.TreeListModel.new(plat_ext_filter_model, False, True, add_tree_node)
+                platformExtensionSelection.set_model(platformExtensionModel)
+
+                platformExtensionColumnView.set_model(platformExtensionSelection)
+
+                platformExtensionColumnLhs = Gtk.ColumnViewColumn.new("Platform Extensions",factory_platform_extension)
+                platformExtensionColumnLhs.set_resizable(True)
+                platformExtensionColumnRhs = Gtk.ColumnViewColumn.new("Version",factory_platform_extension_value)
+                platformExtensionColumnRhs.set_expand(True)
+
+                platformExtensionColumnView.append_column(platformExtensionColumnLhs)
+                platformExtensionColumnView.append_column(platformExtensionColumnRhs)
+
+                PlatformExtensionDetailsScrollbar = create_scrollbar(platformExtensionColumnView)
+
+                content_box.append(PlatformExtensionDetailsScrollbar)
+                content_box.append(plat_ext_search_entry)
         elif "Device Information" in tab_name:
 
                 deviceColumnView = Gtk.ColumnView()
