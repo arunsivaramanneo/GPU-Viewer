@@ -34,6 +34,7 @@ deviceMemoryImageHeader = ["Device Information ", "Details "]
 class ClinfoParser:
     def __init__(self, output=None):
         self.platforms = []
+        self.icd_loader_properties = []
         if output is not None:
             self.platforms = self.parse(output)
         else:
@@ -51,9 +52,9 @@ class ClinfoParser:
             self.platforms = self.parse(output)
         except Exception as e:
             print(f"Error reading clinfo output: {e}")
-            # Fallback: run clinfo directly if the file is missing/empty
+            # Fallback: run clinfo -a directly if the file is missing/empty
             try:
-                output = subprocess.check_output(["clinfo"], universal_newlines=True)
+                output = subprocess.check_output(["clinfo", "-a"], universal_newlines=True)
                 self.platforms = self.parse(output)
             except Exception as e2:
                 print(f"Error running clinfo fallback: {e2}")
@@ -62,8 +63,10 @@ class ClinfoParser:
     def parse(self, output):
         platforms = []
         platform_map = {}
+        self.icd_loader_properties = []
         current_platform = None
         current_device = None
+        pending_device_id = None
         mode = "START"
         
         lines = output.splitlines()
@@ -78,7 +81,12 @@ class ClinfoParser:
                 elif "Number of devices" in content:
                     mode = "DEVICE"
                     current_device = None
-                elif "ICD loader properties" in content or "NULL platform behavior" in content:
+                    pending_device_id = None
+                elif "ICD loader properties" in content:
+                    mode = "ICD"
+                    current_device = None
+                    pending_device_id = None
+                elif "NULL platform behavior" in content:
                     mode = "STOP"
                 continue
 
@@ -100,6 +108,7 @@ class ClinfoParser:
 
             if indent == 2:
                 if key == "Platform Name":
+                    pending_device_id = None
                     if value not in platform_map:
                         current_platform = {"name": value, "properties": [], "devices": []}
                         platforms.append(current_platform)
@@ -108,13 +117,21 @@ class ClinfoParser:
                         current_platform = platform_map[value]
                     continue
                 
-                if mode == "PLATFORM" and current_platform:
+                if mode == "ICD":
+                    if not any(p[0] == key for p in self.icd_loader_properties):
+                        self.icd_loader_properties.append((key, value))
+                elif mode == "PLATFORM" and current_platform:
                     # Avoid duplicate properties if clinfo repeats platform block
                     if not any(p[0] == key for p in current_platform["properties"]):
                         current_platform["properties"].append((key, value, []))
                 elif mode == "DEVICE" and current_platform:
-                    if key == "Device Name":
+                    if key == "Device ID (this run)":
+                        pending_device_id = (key, value, [])
+                    elif key == "Device Name":
                         current_device = {"name": value, "properties": []}
+                        if pending_device_id is not None:
+                            current_device["properties"].append(pending_device_id)
+                            pending_device_id = None
                         current_platform["devices"].append(current_device)
                     elif current_device:
                         current_device["properties"].append((key, value, []))
@@ -125,7 +142,14 @@ class ClinfoParser:
                 elif current_platform and current_platform["properties"]:
                     current_platform["properties"][-1][2].append((key, value))
                     
-        return [p for p in platforms if p.get("devices")]
+        valid_platforms = [p for p in platforms if p.get("devices")]
+        if self.icd_loader_properties:
+            for plat in valid_platforms:
+                if not any(p[0] == "ICD loader properties" for p in plat["properties"]):
+                    plat["properties"].append(
+                        ("ICD loader properties", "", list(self.icd_loader_properties))
+                    )
+        return valid_platforms
 
 def openCL(self, tab, preloaded_platforms=None):
     gpu_index_map = []

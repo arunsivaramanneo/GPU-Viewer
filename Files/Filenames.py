@@ -17,7 +17,7 @@ mkdir_output_command = "mkdir /tmp/gpu-viewer"
 rmdir_output_command = "rm /tmp/gpu-viewer -r"
 vulkaninfo_output_command = "vulkaninfo --show-formats"
 vainfo_output_command = "vainfo -a"
-clinfo_output_command = "clinfo -a | awk '/Number of platforms/{flag=1;print}/NULL.*/{flag=0}flag' "
+clinfo_output_command = "clinfo -a | awk '/Number of platforms/{flag=1}flag' "
 opengl_output_command = "glxinfo -s"
 fetch_vulkaninfo_ouput_command = "cat /tmp/gpu-viewer/vulkaninfo.txt |"
 
