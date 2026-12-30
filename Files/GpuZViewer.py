@@ -2170,7 +2170,7 @@ class GpuZView(Gtk.Box):
                 {
                     "usage", "temperature", "vram_used", "gpu_clock", "vram_clock",
                     "hotspot", "memory_bus", "gtt_used", "power", "fan", "voltage",
-                    "gpu_encoder", "gpu_decoder", "gpu_pcie",
+                    "gpu_encoder", "gpu_decoder", "gpu_video_engine", "gpu_pcie",
                 },
                 self._resolve_image_path("GPU_Viewer.png"),
                 "video-display-symbolic",
@@ -3325,6 +3325,7 @@ class GpuZView(Gtk.Box):
         for stat_key, metric_key, title in (
             ("encoder_usage", "gpu_encoder", "Video Encoder"),
             ("decoder_usage", "gpu_decoder", "Video Decoder"),
+            ("video_engine_usage", "gpu_video_engine", "Video Engine"),
         ):
             engine_usage = stats.get(stat_key)
             if engine_usage is not None and engine_usage >= 0:
@@ -3499,7 +3500,7 @@ class GpuZView(Gtk.Box):
         metric_order = (
             "usage", "temperature", "vram_used", "gpu_clock", "vram_clock",
             "hotspot", "memory_bus", "gtt_used", "power", "fan", "voltage",
-            "gpu_encoder", "gpu_decoder", "gpu_pcie", "cpu_cores",
+            "gpu_encoder", "gpu_decoder", "gpu_video_engine", "gpu_pcie", "cpu_cores",
             "cpu_temperature", "ram_usage", "swap_usage",
             "net_down", "net_up", "net_latency",
         )
@@ -3552,7 +3553,7 @@ class GpuZView(Gtk.Box):
         metric_order = (
             "usage", "temperature", "vram_used", "gpu_clock", "vram_clock",
             "hotspot", "memory_bus", "gtt_used", "power", "fan", "voltage",
-            "gpu_encoder", "gpu_decoder", "gpu_pcie", "cpu_cores",
+            "gpu_encoder", "gpu_decoder", "gpu_video_engine", "gpu_pcie", "cpu_cores",
             "cpu_temperature", "ram_usage", "swap_usage",
             "net_down", "net_up", "net_latency",
         )
@@ -3595,6 +3596,7 @@ class GpuZView(Gtk.Box):
             "usage": "GPU workload currently in use.",
             "gpu_encoder": "Current GPU video encoder utilization.",
             "gpu_decoder": "Current GPU video decoder utilization.",
+            "gpu_video_engine": "Current combined GPU video encode/decode engine utilization.",
             "gpu_pcie": "Current PCIe link speed and width, sampled each refresh.",
             "temperature": "Current GPU core temperature.",
             "vram_used": "Dedicated video memory currently in use.",

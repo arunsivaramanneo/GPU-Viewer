@@ -182,13 +182,27 @@ def parse_vainfo_output(text: str) -> dict:
             continue
 
         if current_entry is not None:
-            if ":" in stripped and stripped.split(":", 1)[0].strip().startswith("VAConfigAttrib"):
-                _flush_attribute()
-                attr_key, attr_val = stripped.split(":", 1)
-                current_attr_name = attr_key.strip()
-                val_clean = attr_val.strip()
-                current_attr_values = [val_clean] if val_clean else []
-            elif current_attr_name is not None:
+            # Some drivers (notably libva-nvidia-driver / NVDEC) cause `vainfo -a` to omit
+            # trailing newlines after empty attributes, concatenating multiple
+            # `VAConfigAttrib... : ...` pairs onto a single line. Split them cleanly.
+            if "VAConfigAttrib" in stripped and ":" in stripped:
+                segments = [
+                    seg.strip()
+                    for seg in re.split(r"(?=VAConfigAttrib\w+\s*:)", stripped)
+                    if seg.strip()
+                ]
+                if segments and all(
+                    ":" in seg and seg.split(":", 1)[0].strip().startswith("VAConfigAttrib")
+                    for seg in segments
+                ):
+                    for seg in segments:
+                        _flush_attribute()
+                        attr_key, attr_val = seg.split(":", 1)
+                        current_attr_name = attr_key.strip()
+                        val_clean = attr_val.strip()
+                        current_attr_values = [val_clean] if val_clean else []
+                    continue
+            if current_attr_name is not None:
                 current_attr_values.append(stripped)
 
     _flush_entry()

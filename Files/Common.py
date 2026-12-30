@@ -415,6 +415,220 @@ class SparklineWidget(Gtk.DrawingArea):
 
 
 _intel_rc6_cache = {}
+_drm_fdinfo_cache = {}
+_drm_fdinfo_snapshot = {"time_ns": 0, "by_pdev": {}}
+_DRM_FDINFO_SNAPSHOT_TTL_NS = 100_000_000  # 100 ms cache across back-to-back GPU polls
+_DRM_FDINFO_MIN_DELTA_NS = 100_000_000     # 100 ms minimum interval for stable % deltas
+
+
+def _normalize_pci_bdf(value: str) -> str:
+    return str(value or "").strip().lower()
+
+
+def _classify_drm_video_engine(engine_name: str):
+    """Map a DRM fdinfo engine name to a GPU-Viewer stat bucket, or None."""
+    name = engine_name.strip().lower()
+    if name in ("enc", "vce", "uvd_enc") or name.startswith("enc_"):
+        return "encoder_usage"
+    if name in ("dec", "uvd") or name.startswith("dec_"):
+        return "decoder_usage"
+    if name in ("video", "vcn", "vcn_unified") or re.fullmatch(r"vcs\d*", name):
+        return "video_engine_usage"
+    return None
+
+
+def _parse_drm_fdinfo_video_metrics(content: str):
+    """Extract (pdev, client_id, video_engines_ns, capacities) from a DRM fdinfo text."""
+    pdev = ""
+    client_id = ""
+    engines = {}
+    capacities = {}
+    is_drm = False
+
+    for line in content.splitlines():
+        if ":" not in line:
+            continue
+        key, raw_val = line.split(":", 1)
+        key = key.strip()
+        val = raw_val.strip()
+
+        if key == "drm-driver":
+            is_drm = True
+        elif key == "drm-pdev":
+            pdev = _normalize_pci_bdf(val)
+        elif key == "drm-client-id":
+            client_id = val
+        elif key.startswith("drm-engine-capacity-"):
+            engine_name = key[len("drm-engine-capacity-"):]
+            if _classify_drm_video_engine(engine_name) is not None:
+                try:
+                    capacities[engine_name.lower()] = max(1, int(val))
+                except ValueError:
+                    pass
+        elif key.startswith("drm-engine-"):
+            engine_name = key[len("drm-engine-"):]
+            if _classify_drm_video_engine(engine_name) is not None:
+                m = re.match(r"(\d+)(?:\s*ns)?$", val)
+                if m:
+                    engines[engine_name.lower()] = int(m.group(1))
+
+    if not is_drm or not pdev or not engines:
+        return None
+    return pdev, client_id, engines, capacities
+
+
+def _collect_drm_fdinfo_snapshot(now_ns: int) -> dict:
+    """Scan accessible /proc/<pid>/fdinfo entries for DRM video engine counters."""
+    if (
+        _drm_fdinfo_snapshot["time_ns"] > 0
+        and (now_ns - _drm_fdinfo_snapshot["time_ns"]) < _DRM_FDINFO_SNAPSHOT_TTL_NS
+    ):
+        return _drm_fdinfo_snapshot["by_pdev"]
+
+    by_pdev = {}
+    try:
+        pids = os.listdir("/proc")
+    except OSError:
+        return by_pdev
+
+    for pid in pids:
+        if not pid.isdigit():
+            continue
+        fd_dir = f"/proc/{pid}/fd"
+        fdinfo_dir = f"/proc/{pid}/fdinfo"
+        try:
+            fds = os.listdir(fd_dir)
+        except OSError:
+            continue
+
+        for fd in fds:
+            try:
+                target = os.readlink(f"{fd_dir}/{fd}")
+            except OSError:
+                continue
+            if not target.startswith("/dev/dri/"):
+                continue
+
+            try:
+                with open(f"{fdinfo_dir}/{fd}", "r", encoding="utf-8", errors="ignore") as f:
+                    content = f.read()
+            except OSError:
+                continue
+
+            parsed = _parse_drm_fdinfo_video_metrics(content)
+            if parsed is None:
+                continue
+            pdev, client_id, engines, capacities = parsed
+            dedup_key = client_id if client_id else f"{pid}:{fd}"
+
+            entry = by_pdev.setdefault(pdev, {"clients": {}, "capacities": {}})
+            client_engines = entry["clients"].setdefault(dedup_key, {})
+            for eng_name, ns_val in engines.items():
+                prev_ns = client_engines.get(eng_name)
+                if prev_ns is None or ns_val > prev_ns:
+                    client_engines[eng_name] = ns_val
+            for eng_name, cap_val in capacities.items():
+                if cap_val > entry["capacities"].get(eng_name, 0):
+                    entry["capacities"][eng_name] = cap_val
+
+    _drm_fdinfo_snapshot["time_ns"] = now_ns
+    _drm_fdinfo_snapshot["by_pdev"] = by_pdev
+    return by_pdev
+
+
+def _update_video_engine_stats_from_fdinfo(card_path: str, stats: dict) -> None:
+    """Populate encoder_usage/decoder_usage/video_engine_usage via unprivileged DRM fdinfo."""
+    import time
+
+    try:
+        pci_addr = _normalize_pci_bdf(os.path.basename(os.path.realpath(card_path)))
+    except OSError:
+        return
+    if not pci_addr:
+        return
+
+    now_ns = time.monotonic_ns()
+    by_pdev = _collect_drm_fdinfo_snapshot(now_ns)
+    snap = by_pdev.get(pci_addr)
+    cache = _drm_fdinfo_cache.get(pci_addr)
+
+    if snap is None:
+        if cache and cache["seen_buckets"]:
+            for bucket in cache["seen_buckets"]:
+                if stats.get(bucket) is None:
+                    stats[bucket] = 0
+        return
+
+    curr_clients = snap["clients"]
+    curr_caps = snap["capacities"]
+
+    observed_buckets = set()
+    engine_names = set()
+    for eng_map in curr_clients.values():
+        for eng_name in eng_map:
+            engine_names.add(eng_name)
+            bucket = _classify_drm_video_engine(eng_name)
+            if bucket:
+                observed_buckets.add(bucket)
+
+    if cache is None:
+        _drm_fdinfo_cache[pci_addr] = {
+            "time_ns": now_ns,
+            "clients": curr_clients,
+            "capacities": dict(curr_caps),
+            "seen_buckets": set(observed_buckets),
+            "last_values": {b: 0 for b in observed_buckets},
+        }
+        for bucket in observed_buckets:
+            stats[bucket] = 0
+        return
+
+    seen_buckets = cache["seen_buckets"]
+    seen_buckets.update(observed_buckets)
+    delta_wall_ns = now_ns - cache["time_ns"]
+
+    if delta_wall_ns < _DRM_FDINFO_MIN_DELTA_NS:
+        for bucket in seen_buckets:
+            stats[bucket] = cache["last_values"].get(bucket, 0)
+        return
+
+    prev_clients = cache["clients"]
+    bucket_deltas = {b: 0 for b in seen_buckets}
+    bucket_engines = {b: set() for b in seen_buckets}
+    for eng_name in engine_names:
+        bucket = _classify_drm_video_engine(eng_name)
+        if bucket:
+            bucket_engines[bucket].add(eng_name)
+
+    for client_id, curr_eng_map in curr_clients.items():
+        prev_eng_map = prev_clients.get(client_id)
+        if prev_eng_map is None:
+            # Skip brand-new clients on their first sample to avoid spikes from pre-existing counters
+            continue
+        for eng_name, curr_ns in curr_eng_map.items():
+            prev_ns = prev_eng_map.get(eng_name)
+            if prev_ns is None or curr_ns < prev_ns:
+                continue
+            bucket = _classify_drm_video_engine(eng_name)
+            if bucket:
+                bucket_deltas[bucket] += (curr_ns - prev_ns)
+
+    merged_caps = dict(cache["capacities"])
+    merged_caps.update(curr_caps)
+    last_values = {}
+    for bucket in seen_buckets:
+        engines = bucket_engines.get(bucket) or set()
+        capacity = sum(merged_caps.get(e, 1) for e in engines) if engines else 1
+        capacity = max(1, capacity)
+        pct = (bucket_deltas[bucket] / (delta_wall_ns * capacity)) * 100.0
+        value = max(0, min(100, int(round(pct))))
+        last_values[bucket] = value
+        stats[bucket] = value
+
+    cache["time_ns"] = now_ns
+    cache["clients"] = curr_clients
+    cache["capacities"] = merged_caps
+    cache["last_values"] = last_values
 
 class Config:
     def __init__(self):
@@ -493,7 +707,7 @@ def get_gpu_stats_for_index(gpu_index):
         'fan_speed': -1, 'fan_rpm': -1,
         'power_usage': -1,
         'voltage': 0.0,
-        'encoder_usage': None, 'decoder_usage': None,
+        'encoder_usage': None, 'decoder_usage': None, 'video_engine_usage': None,
         'pcie_link_speed': None, 'pcie_link_width': None,
         'pcie_max_link_speed': None, 'pcie_max_link_width': None,
         'vram_type': '', 'compute_units': '', 'rop_count': '', 'instruction_set': ''
@@ -782,9 +996,14 @@ def get_gpu_stats_for_index(gpu_index):
                             except:
                                 pass
 
+            _update_video_engine_stats_from_fdinfo(card_path, stats)
+
             if (
                 stats['mem_total'] > 0 or stats['temp'] > 0
                 or stats['usage'] >= 0 or stats['clock_current'] > 0
+                or stats['encoder_usage'] is not None
+                or stats['decoder_usage'] is not None
+                or stats['video_engine_usage'] is not None
                 or stats['pcie_link_speed'] or stats['pcie_link_width']
             ):
                 return stats
@@ -940,10 +1159,15 @@ def get_gpu_stats_for_index(gpu_index):
                                 break
                         except: pass
 
+            _update_video_engine_stats_from_fdinfo(card_path, stats)
+
             if (
                 stats['mem_total'] > 0 or stats['gtt_total'] > 0
                 or stats['temp'] > 0 or stats['usage'] >= 0
                 or stats['clock_current'] > 0
+                or stats['encoder_usage'] is not None
+                or stats['decoder_usage'] is not None
+                or stats['video_engine_usage'] is not None
                 or stats['pcie_link_speed'] or stats['pcie_link_width']
             ):
                 return stats
